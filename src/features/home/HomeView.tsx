@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { BigActionTile } from '../../components/BigActionTile';
 import { formatTaka } from '../../domain/money';
+import { getHomeCounts } from '../../db/repositories';
+import { useLiveData } from '../../db/useLiveData';
 import type { AppScreen } from '../../domain/types';
 
 interface HomeViewProps {
@@ -18,6 +20,7 @@ interface HomeViewProps {
 }
 
 export function HomeView({ onNavigate }: HomeViewProps) {
+  const { data: counts } = useLiveData(() => getHomeCounts());
   return (
     <div className="space-y-6">
       {/* Four primary big buttons per Section 4.1 & Section 6 */}
@@ -107,7 +110,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 মেয়াদ কাছে (৩০/৬০/৯০ দিন)
               </span>
               <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 tabular-nums">
-                ০ টি
+                {counts?.nearExpiryCount ?? 0} টি
               </span>
             </button>
             <button
@@ -119,7 +122,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 স্টক কম / কেনার তালিকা
               </span>
               <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 tabular-nums">
-                ০ টি
+                {counts?.lowStockCount ?? 0} টি
               </span>
             </button>
             <button
@@ -183,8 +186,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
       <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
         <ClipboardList className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
         <span>
-          ধাপ ১ (App Shell ও হিসাবের মূল লজিক) প্রস্তুত। পরবর্তী ধাপে অফলাইন ডাটাবেস ও
-          পূর্ণ বিক্রি/কেনা যুক্ত হবে।
+          ধাপ ২: অফলাইন ডাটাবেস ও ক্যাটালগ চালু। ওষুধ {counts?.productCount ?? 0} টি, স্টক মূল্য {formatTaka(counts?.stockValueCostPaisa ?? 0)}। পরের ধাপে বিক্রি স্ক্রিন আসবে।
         </span>
       </div>
     </div>

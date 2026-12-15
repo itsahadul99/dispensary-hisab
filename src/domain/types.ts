@@ -68,6 +68,7 @@ export interface Product {
   aliases: string[];
   barcode?: string | null;
   isActive: boolean;
+  isDemo?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -82,6 +83,10 @@ export interface Batch {
   mrpPerStripPaisa: number | null;
   mrpPerBaseUnitPaisa: number;
   costPerBaseUnitPaisa: number | null;
+  /** Exact remaining batch cost in paisa; prevents per-unit rounding drift. */
+  totalCostRemainingPaisa?: number | null;
+  originalQuantityBaseUnits?: number;
+  isDemo?: boolean;
   quantityBaseUnits: number;
   looseQuantityBaseUnits: number;
   status: BatchStatus;

@@ -20,6 +20,7 @@ export interface BatchSaleAllocation {
   newLooseBaseUnits: number;
   stripsOpened: number;
   usedLooseFallback: boolean;
+  newTotalCostRemainingPaisa: number | null;
 }
 
 export interface AllocateSaleOptions {
@@ -77,6 +78,19 @@ export type AllocateSaleResult =
       looseAvailableBaseUnits: number;
       shortageBaseUnits: number;
     };
+
+
+/** Exact batch-cost allocation: selling the whole remaining batch returns every paisa. */
+export function allocateBatchCostPaisa(batch: Batch, take: number): { costTotalPaisa: number | null; newTotalCostRemainingPaisa: number | null } {
+  if (batch.totalCostRemainingPaisa !== undefined && batch.totalCostRemainingPaisa !== null) {
+    const remaining = batch.totalCostRemainingPaisa;
+    const cost = take >= batch.quantityBaseUnits ? remaining : Math.round((remaining * take) / batch.quantityBaseUnits);
+    return { costTotalPaisa: cost, newTotalCostRemainingPaisa: remaining - cost };
+  }
+  if (batch.costPerBaseUnitPaisa === null) return { costTotalPaisa: null, newTotalCostRemainingPaisa: null };
+  const cost = batch.costPerBaseUnitPaisa * take;
+  return { costTotalPaisa: cost, newTotalCostRemainingPaisa: null };
+}
 
 /**
  * Allocates a sale across FEFO batches, honoring loose-first for pieces,
@@ -250,8 +264,7 @@ export function allocateSale(options: AllocateSaleOptions): AllocateSaleResult {
         b.mrpPerBaseUnitPaisa,
         product.piecesPerStrip,
       );
-      const costTotalPaisa =
-        b.costPerBaseUnitPaisa !== null ? b.costPerBaseUnitPaisa * state.taken : null;
+      const { costTotalPaisa, newTotalCostRemainingPaisa } = allocateBatchCostPaisa(b, state.taken);
 
       allocations.push({
         batchId: b.id,
@@ -265,6 +278,7 @@ export function allocateSale(options: AllocateSaleOptions): AllocateSaleResult {
         newLooseBaseUnits: state.loose,
         stripsOpened: state.stripsOpened,
         usedLooseFallback: state.usedLooseFallback,
+        newTotalCostRemainingPaisa,
       });
 
       movements.push({
@@ -294,8 +308,7 @@ export function allocateSale(options: AllocateSaleOptions): AllocateSaleResult {
         b.mrpPerBaseUnitPaisa,
         product.piecesPerStrip,
       );
-      const costTotalPaisa =
-        b.costPerBaseUnitPaisa !== null ? b.costPerBaseUnitPaisa * take : null;
+      const { costTotalPaisa, newTotalCostRemainingPaisa } = allocateBatchCostPaisa(b, take);
 
       allocations.push({
         batchId: b.id,
@@ -309,6 +322,7 @@ export function allocateSale(options: AllocateSaleOptions): AllocateSaleResult {
         newLooseBaseUnits: deduction.newLooseBaseUnits,
         stripsOpened: deduction.stripsOpened,
         usedLooseFallback: false,
+        newTotalCostRemainingPaisa,
       });
 
       movements.push({
