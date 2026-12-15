@@ -5,8 +5,13 @@ import {
   type BackupFile,
   type BackupTableName,
   type BackupTables,
-} from '../sync/exportImport';
-import { db, type DispensaryDb } from './database';
+} from "../sync/exportImport";
+import {
+  mergeTables,
+  type TableMergeSummary,
+} from "../sync/eventLedger";
+import { db, getDeviceId, type DispensaryDb } from "./database";
+import { getMetaValue, markAllEventsSynced, recordEvent } from "./eventService";
 
 /** Read every backup table from Dexie into plain rows. */
 export async function readAllTables(
@@ -26,7 +31,17 @@ export async function exportBackupJson(
   database: DispensaryDb = db,
 ): Promise<{ filename: string; json: string; backup: BackupFile }> {
   const exportedAt = new Date().toISOString();
-  const backup = buildBackup(await readAllTables(database), exportedAt);
+  const [tables, deviceId, shopName] = await Promise.all([
+    readAllTables(database),
+    getDeviceId(database),
+    getMetaValue("shopName", database),
+  ]);
+  const backup = buildBackup(tables, exportedAt, {
+    deviceId,
+    shopName: shopName ?? undefined,
+  });
+  // Events inside this bundle are no longer pending on this device.
+  await markAllEventsSynced(database);
   const date = exportedAt.slice(0, 10);
   return {
     filename: `dispensary-hisab-backup-${date}.json`,
@@ -47,12 +62,15 @@ export async function restoreBackup(
   backup: BackupFile,
   database: DispensaryDb = db,
 ): Promise<void> {
+  const localDeviceId = await getDeviceId(database);
   const currentSnapshot = serializeBackup(
-    buildBackup(await readAllTables(database), new Date().toISOString()),
+    buildBackup(await readAllTables(database), new Date().toISOString(), {
+      deviceId: localDeviceId,
+    }),
   );
   const tableNames: BackupTableName[] = [...BACKUP_TABLES];
   await database.transaction(
-    'rw',
+    "rw",
     tableNames.map((name) => database.table(name)),
     async () => {
       for (const name of tableNames) {
@@ -62,17 +80,69 @@ export async function restoreBackup(
         if (rows.length > 0) await table.bulkPut(rows);
       }
       await database.meta.put({
-        key: 'preRestoreBackup',
+        key: "preRestoreBackup",
         value: currentSnapshot,
         updatedAt: new Date().toISOString(),
       });
       await database.meta.put({
-        key: 'lastRestoreAt',
+        key: "lastRestoreAt",
         value: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      // This install keeps its own device identity across a restore.
+      await database.meta.put({
+        key: "deviceId",
+        value: localDeviceId,
         updatedAt: new Date().toISOString(),
       });
     },
   );
+  await recordEvent(database, {
+    type: "backup_restored",
+    entityType: "backup",
+    payload: { exportedAt: backup.exportedAt, fromDeviceId: backup.deviceId ?? null },
+  });
+}
+
+/**
+ * Merge-import a bundle from another device WITHOUT replacing local data.
+ * Idempotent: importing the same bundle twice adds nothing the second
+ * time (rows and events dedupe by id; see sync/eventLedger.ts rules).
+ * Validation (parseBackup) must already have passed.
+ */
+export async function mergeImportBackup(
+  backup: BackupFile,
+  database: DispensaryDb = db,
+): Promise<TableMergeSummary> {
+  const local = await readAllTables(database);
+  const result = mergeTables(
+    local as Record<string, Record<string, unknown>[]>,
+    backup.tables as Record<string, Record<string, unknown>[]>,
+  );
+  const tableNames: BackupTableName[] = [...BACKUP_TABLES];
+  await database.transaction(
+    "rw",
+    tableNames.map((name) => database.table(name)),
+    async () => {
+      for (const name of tableNames) {
+        const rows = result.tables[name] ?? [];
+        if (rows.length > 0) await database.table(name).bulkPut(rows);
+      }
+    },
+  );
+  await recordEvent(database, {
+    type: "bundle_merged",
+    entityType: "backup",
+    payload: {
+      exportedAt: backup.exportedAt,
+      fromDeviceId: backup.deviceId ?? null,
+      addedRows: result.summary.addedRows,
+      updatedRows: result.summary.updatedRows,
+      duplicateRows: result.summary.duplicateRows,
+      addedEvents: result.summary.addedEvents,
+    },
+  });
+  return result.summary;
 }
 
 /** Browser download helper for export files. */
@@ -83,7 +153,7 @@ export function downloadTextFile(
 ): void {
   const blob = new Blob([text], { type: mimeType });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
+  const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);

@@ -1,12 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { PhaseBanner, ScreenHeader } from "../../components/StatusBadge";
 import { SHORTCUT_HELP } from "../../app/shortcuts";
+import { ChecklistCard } from "../../components/ChecklistCard";
 import {
   downloadTextFile,
   exportBackupJson,
+  mergeImportBackup,
   readAllTables,
   restoreBackup,
 } from "../../db/backupService";
+import {
+  getMetaValue,
+  getSyncStatus,
+  setMetaWithEvent,
+} from "../../db/eventService";
+import {
+  FIRST_RUN_CHECKLIST,
+  PILOT_CHECKLIST,
+  mergeSummaryBangla,
+  parseChecklistState,
+  storageHealth,
+  toggleChecklistItem,
+  type ChecklistState,
+} from "../../sync/eventLedger";
+import { currentSupabaseConfig } from "../../sync/supabaseSync";
 import { deleteDemoData } from "../../db/seed";
 import { getHomeCounts } from "../../db/repositories";
 import { useLiveData } from "../../db/useLiveData";
@@ -40,11 +57,55 @@ export function SettingsShellView({
   const [message, setMessage] = useState("");
   const [errorText, setErrorText] = useState("");
   const [pendingRestore, setPendingRestore] = useState<BackupFile | null>(null);
+  const [pendingMerge, setPendingMerge] = useState<BackupFile | null>(null);
+  const [shopName, setShopName] = useState("");
+  const [deviceName, setDeviceName] = useState("");
+  const [namesLoaded, setNamesLoaded] = useState(false);
+  const [firstRun, setFirstRun] = useState<ChecklistState>({});
+  const [pilot, setPilot] = useState<ChecklistState>({});
+  const [storageText, setStorageText] = useState("");
   const [busy, setBusy] = useState(false);
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const mergeFileRef = useRef<HTMLInputElement>(null);
   const { data: counts } = useLiveData(() => getHomeCounts());
+  const { data: syncStatus } = useLiveData(() => getSyncStatus());
+
+  useEffect(() => {
+    void (async () => {
+      const [first, pilotState] = await Promise.all([
+        getMetaValue("firstRunChecklist"),
+        getMetaValue("pilotChecklist"),
+      ]);
+      setFirstRun(parseChecklistState(first));
+      setPilot(parseChecklistState(pilotState));
+    })();
+    if (navigator.storage?.estimate) {
+      void navigator.storage
+        .estimate()
+        .then((estimate) => {
+          const health = storageHealth(
+            estimate.usage ?? null,
+            estimate.quota ?? null,
+          );
+          setStorageText(
+            health.percentUsed === null
+              ? health.messageBangla
+              : `${health.messageBangla} (জায়গার ${health.percentUsed}% ব্যবহার হয়েছে)`,
+          );
+        })
+        .catch(() => setStorageText(""));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (syncStatus && !namesLoaded) {
+      setShopName(syncStatus.shopName);
+      setDeviceName(syncStatus.deviceName);
+      setNamesLoaded(true);
+    }
+  }, [syncStatus, namesLoaded]);
 
   useEffect(() => {
     const onPrompt = (event: Event) => {
@@ -141,6 +202,70 @@ export function SettingsShellView({
     }
   }
 
+  async function saveNames() {
+    setBusy(true);
+    setErrorText("");
+    try {
+      await setMetaWithEvent("shopName", shopName.trim());
+      await setMetaWithEvent("deviceName", deviceName.trim());
+      setMessage("দোকান ও ডিভাইসের নাম সেভ হয়েছে");
+    } catch (error) {
+      fail(error, "নাম সেভ হয়নি");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleChecklist(
+    kind: "firstRun" | "pilot",
+    itemId: string,
+  ) {
+    const next =
+      kind === "firstRun"
+        ? toggleChecklistItem(firstRun, itemId)
+        : toggleChecklistItem(pilot, itemId);
+    if (kind === "firstRun") setFirstRun(next);
+    else setPilot(next);
+    try {
+      await setMetaWithEvent(
+        kind === "firstRun" ? "firstRunChecklist" : "pilotChecklist",
+        JSON.stringify(next),
+      );
+    } catch (error) {
+      fail(error, "চেকলিস্ট সেভ হয়নি");
+    }
+  }
+
+  async function onMergeFile(file: File) {
+    setErrorText("");
+    setMessage("");
+    try {
+      const backup = parseBackup(await file.text());
+      setPendingMerge(backup);
+    } catch (error) {
+      setPendingMerge(null);
+      fail(
+        error,
+        "ফাইলটি পড়া যায়নি — বর্তমান ডাটা আগের মতোই আছে, কিছু বদলায়নি",
+      );
+    }
+  }
+
+  async function confirmMerge() {
+    if (!pendingMerge) return;
+    setBusy(true);
+    setErrorText("");
+    try {
+      const summary = await mergeImportBackup(pendingMerge);
+      setPendingMerge(null);
+      setMessage(`মার্জ হয়ে গেছে। ${mergeSummaryBangla(summary)}`);
+    } catch (error) {
+      fail(error, "মার্জ হয়নি — বর্তমান ডাটা আগের মতোই আছে");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function installApp() {
     if (!installPrompt) return;
     await installPrompt.prompt();
@@ -149,6 +274,8 @@ export function SettingsShellView({
   }
 
   const preview = pendingRestore ? previewBackup(pendingRestore) : null;
+  const mergePreview = pendingMerge ? previewBackup(pendingMerge) : null;
+  const supabase = currentSupabaseConfig();
 
   return (
     <div className="space-y-4">
@@ -159,7 +286,7 @@ export function SettingsShellView({
       />
       <PhaseBanner
         title="ডাটা এই ডিভাইসেই থাকে"
-        description="ল্যাপটপে অ্যাপ ইনস্টল (PWA) করা যাবে, কিবোর্ড শর্টকাট চলবে, আর পুরো ডাটার ব্যাকআপ ফাইল নিয়ে অন্য ফোন/ল্যাপটপে রিস্টোর করা যাবে। ডাটা এই ডিভাইসেই থাকে।"
+        description="প্রতিটি বিক্রি/কেনা/ক্যাশ এন্ট্রি ইভেন্ট লেজারে জমা হয়। ব্যাকআপ ফাইল অন্য ফোন/ল্যাপটপে মার্জ করলে একই ডাটা দুইবার যোগ হবে না। অনলাইন সিঙ্ক এখন বন্ধ — ফাইল দিয়েই ডিভাইস বদলানো যাবে।"
       />
       {message ? (
         <p className="rounded-xl bg-accentsoft p-3 font-bold text-accentdark">
@@ -285,6 +412,141 @@ export function SettingsShellView({
             </div>
           ) : null}
         </section>
+
+        <section className={cardCls}>
+          <h3 className="text-lg font-bold">দোকান ও ডিভাইস</h3>
+          <label className="block">
+            <span className="mb-1 block font-bold">দোকানের নাম</span>
+            <input
+              value={shopName}
+              onChange={(e) => setShopName(e.target.value)}
+              placeholder="যেমন: রহিম মেডিসিন কর্নার"
+              className="min-h-14 w-full rounded-xl border border-line bg-raised px-4 text-lg"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block font-bold">এই ডিভাইসের নাম</span>
+            <input
+              value={deviceName}
+              onChange={(e) => setDeviceName(e.target.value)}
+              placeholder="যেমন: কাউন্টারের ফোন / ল্যাপটপ"
+              className="min-h-14 w-full rounded-xl border border-line bg-raised px-4 text-lg"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void saveNames()}
+            className={`${btnCls} bg-accent text-white`}
+          >
+            নাম সেভ করুন
+          </button>
+          <dl className="space-y-1 text-base text-ink2">
+            <div>
+              <dt className="inline font-bold text-ink">ডিভাইস আইডি: </dt>
+              <dd className="inline break-all">
+                {syncStatus?.deviceId ?? "…"}
+              </dd>
+            </div>
+            <div>
+              <dt className="inline font-bold text-ink">পাঠানো বাকি ইভেন্ট: </dt>
+              <dd className="inline tabular-nums">
+                {syncStatus?.pendingEventCount ?? 0}টি (মোট{" "}
+                {syncStatus?.totalEventCount ?? 0}টি)
+              </dd>
+            </div>
+            <div>
+              <dt className="inline font-bold text-ink">শেষ ব্যাকআপ: </dt>
+              <dd className="inline">
+                {syncStatus?.lastExportAt
+                  ? new Date(syncStatus.lastExportAt).toLocaleString("bn-BD")
+                  : "এখনো নেওয়া হয়নি"}
+              </dd>
+            </div>
+            {storageText ? <p>{storageText}</p> : null}
+            <p>{supabase.reasonBangla}</p>
+          </dl>
+        </section>
+
+        <section className={cardCls}>
+          <h3 className="text-lg font-bold">অন্য ডিভাইসের ডাটা মার্জ করুন</h3>
+          <p className="text-base text-ink2">
+            ফোনে বিক্রি করে ল্যাপটপে, বা ল্যাপটপ থেকে ফোনে — ব্যাকআপ ফাইল মার্জ
+            করলে শুধু নতুন ডাটা যোগ হবে। একই ফাইল দুইবার মার্জ করলেও ডাটা
+            দুইবার যোগ হবে না, আর এই ডিভাইসের ডাটা মুছবে না।
+          </p>
+          <input
+            ref={mergeFileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void onMergeFile(file);
+            }}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => mergeFileRef.current?.click()}
+            className={`${btnCls} bg-accent text-white`}
+          >
+            মার্জ করার ফাইল বেছে নিন
+          </button>
+          {mergePreview ? (
+            <div className="space-y-2 rounded-xl bg-accentsoft p-3">
+              <p className="font-bold text-accentdark">মার্জের আগে দেখে নিন</p>
+              <p className="text-base font-semibold text-accentdark">
+                {mergePreview.shopName
+                  ? `দোকান: ${mergePreview.shopName} • `
+                  : ""}
+                ফাইলের তারিখ:{" "}
+                {mergePreview.exportedAt
+                  ? new Date(mergePreview.exportedAt).toLocaleString("bn-BD")
+                  : "জানা নাই"}
+                <br />
+                ওষুধ {mergePreview.productCount}টি • বিক্রি{" "}
+                {mergePreview.saleCount}টি • কেনা {mergePreview.purchaseCount}
+                টি • ইভেন্ট {mergePreview.eventCount}টি
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void confirmMerge()}
+                  className={`${btnCls} bg-accent text-white`}
+                >
+                  হ্যাঁ, মার্জ করুন
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setPendingMerge(null)}
+                  className={`${btnCls} border border-line bg-card`}
+                >
+                  বাতিল
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        <ChecklistCard
+          title="প্রথম সেটআপ চেকলিস্ট"
+          subtitle="নতুন দোকানে অ্যাপ বসানোর সময় একে একে শেষ করুন।"
+          items={FIRST_RUN_CHECKLIST}
+          state={firstRun}
+          onToggle={(id) => void toggleChecklist("firstRun", id)}
+        />
+
+        <ChecklistCard
+          title="১৪ দিনের পাইলট চেকলিস্ট"
+          subtitle="একটি আসল দোকানে ১৪ দিন অ্যাপ + কাগজের খাতা পাশাপাশি চালানোর ধাপ।"
+          items={PILOT_CHECKLIST}
+          state={pilot}
+          onToggle={(id) => void toggleChecklist("pilot", id)}
+        />
 
         <section className={cardCls}>
           <h3 className="text-lg font-bold">ল্যাপটপে অ্যাপ ইনস্টল</h3>

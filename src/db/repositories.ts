@@ -3,6 +3,7 @@ import { searchProducts } from "../domain/search";
 import type { Batch, Product } from "../domain/types";
 import { formatStockDisplay } from "../domain/units";
 import { db, getDeviceId, newId, type DispensaryDb } from "./database";
+import { recordEvent } from "./eventService";
 
 export interface StockRow {
   product: Product;
@@ -132,6 +133,7 @@ export async function addOpeningStock(
     "rw",
     database.batches,
     database.stockMovements,
+    database.events,
     async () => {
       await database.batches.add(batch);
       await database.stockMovements.add({
@@ -146,6 +148,13 @@ export async function addOpeningStock(
         reason: input.expiryYearMonth ? null : "মেয়াদ জানা নাই",
         deviceId,
         createdAt: now,
+      });
+      await recordEvent(database, {
+        deviceId,
+        type: "opening_stock_added",
+        entityType: "batch",
+        entityId: batch.id,
+        payload: { productId: product.id, quantityBaseUnits: quantity },
       });
     },
   );
@@ -210,6 +219,12 @@ export async function addProduct(
     updatedAt: now,
   };
   await database.products.add(product);
+  await recordEvent(database, {
+    type: "product_added",
+    entityType: "product",
+    entityId: product.id,
+    payload: { brandName: product.brandName },
+  });
   return product;
 }
 

@@ -21,6 +21,7 @@ import {
   type SupplierLedgerRecord,
   type SupplierRecord,
 } from "./database";
+import { recordEvent } from "./eventService";
 import { businessDateOf } from "./saleService";
 
 export class PurchaseError extends Error {
@@ -84,6 +85,12 @@ async function resolveSupplier(
     updatedAt: nowIso,
   };
   await database.suppliers.add(supplier);
+  await recordEvent(database, {
+    type: "supplier_added",
+    entityType: "supplier",
+    entityId: supplier.id,
+    payload: { name: supplier.name, openingDuePaisa: supplier.openingDuePaisa },
+  });
   return supplier;
 }
 
@@ -167,6 +174,7 @@ export async function completePurchase(
       database.cashLedger,
       database.supplierLedger,
       database.shoppingListItems,
+      database.events,
     ],
     async () => {
       const dup = await database.purchases.get(input.purchaseId);
@@ -295,6 +303,20 @@ export async function completePurchase(
           });
         }
       }
+      await recordEvent(database, {
+        deviceId,
+        type: "purchase_completed",
+        entityType: "purchase",
+        entityId: purchase.id,
+        payload: {
+          totalBillPaisa: purchase.totalBillPaisa,
+          cashPaidPaisa: purchase.cashPaidPaisa,
+          duePaisa: purchase.duePaisa,
+          status: purchase.status,
+          sourceType: purchase.sourceType,
+          businessDate,
+        },
+      });
       return { purchase, items, plan, alreadyExisted: false };
     },
   );
@@ -333,6 +355,7 @@ export async function completePendingPurchase(
       database.cashLedger,
       database.supplierLedger,
       database.shoppingListItems,
+      database.events,
     ],
     async () => {
       const purchase = await database.purchases.get(input.purchaseId);
@@ -426,6 +449,18 @@ export async function completePendingPurchase(
           });
         }
       }
+      await recordEvent(database, {
+        deviceId,
+        type: "pending_purchase_completed",
+        entityType: "purchase",
+        entityId: updated.id,
+        payload: {
+          totalBillPaisa: updated.totalBillPaisa,
+          cashPaidPaisa: updated.cashPaidPaisa,
+          duePaisa: updated.duePaisa,
+          businessDate,
+        },
+      });
       return { purchase: updated, items, plan, alreadyExisted: false };
     },
   );
@@ -446,16 +481,27 @@ export async function addSupplier(
   database: DispensaryDb = db,
 ): Promise<SupplierRecord> {
   const nowIso = new Date().toISOString();
-  return database.transaction("rw", database.suppliers, async () => {
-    const supplier = await resolveSupplier(
-      { newSupplierName: name },
-      database,
-      nowIso,
-    );
-    if (!supplier)
-      throw new PurchaseError("SUPPLIER_NAME_REQUIRED", "সরবরাহকারীর নাম দিন");
-    return supplier;
+  const supplier = await database.transaction(
+    "rw",
+    database.suppliers,
+    async () => {
+      const resolved = await resolveSupplier(
+        { newSupplierName: name },
+        database,
+        nowIso,
+      );
+      if (!resolved)
+        throw new PurchaseError("SUPPLIER_NAME_REQUIRED", "সরবরাহকারীর নাম দিন");
+      return resolved;
+    },
+  );
+  await recordEvent(database, {
+    type: "supplier_added",
+    entityType: "supplier",
+    entityId: supplier.id,
+    payload: { name: supplier.name },
   });
+  return supplier;
 }
 
 /** Recent suppliers first (last purchase/payment), for one-tap chips. */
@@ -500,7 +546,7 @@ export async function recordSupplierPayment(
 
   return database.transaction(
     "rw",
-    [database.suppliers, database.supplierLedger, database.cashLedger],
+    [database.suppliers, database.supplierLedger, database.cashLedger, database.events],
     async () => {
       const existing = await database.supplierLedger.get(input.paymentId);
       const balances = await listSupplierBalances(database);
@@ -550,6 +596,17 @@ export async function recordSupplierPayment(
         businessDate,
       });
       await database.suppliers.put({ ...supplier, updatedAt: nowIso });
+      await recordEvent(database, {
+        deviceId,
+        type: "supplier_payment",
+        entityType: "supplier",
+        entityId: supplier.id,
+        payload: {
+          amountPaisa: input.amountPaisa,
+          balanceAfterPaisa: result.plan.balanceAfterPaisa,
+          businessDate,
+        },
+      });
       return {
         ledger,
         balanceAfterPaisa: result.plan.balanceAfterPaisa,
@@ -625,6 +682,12 @@ export async function addShoppingListItem(
   if (existing) {
     const updated = { ...existing, targetQuantityBaseUnits, updatedAt: nowIso };
     await database.shoppingListItems.put(updated);
+    await recordEvent(database, {
+      type: "shopping_list_changed",
+      entityType: "shoppingListItem",
+      entityId: updated.id,
+      payload: { productId, targetQuantityBaseUnits },
+    });
     return updated;
   }
   const record: ShoppingListItemRecord = {
@@ -637,6 +700,12 @@ export async function addShoppingListItem(
     updatedAt: nowIso,
   };
   await database.shoppingListItems.add(record);
+  await recordEvent(database, {
+    type: "shopping_list_changed",
+    entityType: "shoppingListItem",
+    entityId: record.id,
+    payload: { productId, targetQuantityBaseUnits },
+  });
   return record;
 }
 
@@ -651,6 +720,12 @@ export async function setShoppingListItemStatus(
       ...item,
       status,
       updatedAt: new Date().toISOString(),
+    });
+    await recordEvent(database, {
+      type: "shopping_list_changed",
+      entityType: "shoppingListItem",
+      entityId: id,
+      payload: { status },
     });
   }
 }
@@ -730,6 +805,12 @@ export async function editSupplier(
     updatedAt: new Date().toISOString(),
   };
   await database.suppliers.put(updated);
+  await recordEvent(database, {
+    type: "supplier_edited",
+    entityType: "supplier",
+    entityId: updated.id,
+    payload: { name: updated.name, openingDuePaisa: updated.openingDuePaisa },
+  });
   return updated;
 }
 

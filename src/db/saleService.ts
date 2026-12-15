@@ -4,8 +4,8 @@ import {
   planUndoSale,
   type CartLine,
   type SalePlanOptions,
-} from '../domain/saleCart';
-import type { DiscountInput, RoundingMode } from '../domain/money';
+} from "../domain/saleCart";
+import type { DiscountInput, RoundingMode } from "../domain/money";
 import {
   db,
   getDeviceId,
@@ -15,7 +15,8 @@ import {
   type HeldBillRecord,
   type SaleItemRecord,
   type SaleRecord,
-} from './database';
+} from "./database";
+import { recordEvent } from "./eventService";
 
 export class SaleError extends Error {
   reason: string;
@@ -27,8 +28,8 @@ export class SaleError extends Error {
 
 export function businessDateOf(date: Date): string {
   const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
@@ -53,8 +54,11 @@ export async function completeSale(
   database: DispensaryDb = db,
 ): Promise<CompleteSaleResult> {
   const existing = await database.sales.get(input.saleId);
-  if (existing && existing.status === 'completed') {
-    const items = await database.saleItems.where('saleId').equals(existing.id).toArray();
+  if (existing && existing.status === "completed") {
+    const items = await database.saleItems
+      .where("saleId")
+      .equals(existing.id)
+      .toArray();
     return { sale: existing, items, alreadyExisted: true };
   }
 
@@ -64,22 +68,36 @@ export async function completeSale(
   const businessDate = businessDateOf(now);
 
   return database.transaction(
-    'rw',
+    "rw",
     [
-      database.products, database.batches, database.sales, database.saleItems,
-      database.stockMovements, database.cashLedger, database.antibioticRegister,
+      database.products,
+      database.batches,
+      database.sales,
+      database.saleItems,
+      database.stockMovements,
+      database.cashLedger,
+      database.antibioticRegister,
       database.heldBills,
+      database.events,
     ],
     async () => {
       // Re-check inside the transaction (double tap / concurrent submit).
       const dup = await database.sales.get(input.saleId);
-      if (dup && dup.status === 'completed') {
-        const items = await database.saleItems.where('saleId').equals(dup.id).toArray();
+      if (dup && dup.status === "completed") {
+        const items = await database.saleItems
+          .where("saleId")
+          .equals(dup.id)
+          .toArray();
         return { sale: dup, items, alreadyExisted: true };
       }
 
       if (input.replaceSaleId) {
-        await reverseSaleInTransaction(input.replaceSaleId, database, deviceId, now);
+        await reverseSaleInTransaction(
+          input.replaceSaleId,
+          database,
+          deviceId,
+          now,
+        );
       }
 
       const [products, batches] = await Promise.all([
@@ -102,14 +120,14 @@ export async function completeSale(
         bakiPaisa: plan.bakiPaisa,
         bakiName: input.bakiName?.trim() || null,
         prescriptionReference: input.prescriptionReference?.trim() || null,
-        status: 'completed',
+        status: "completed",
         stockMismatch: plan.stockMismatch,
         deviceId,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
       const items: SaleItemRecord[] = plan.items.map((item) => ({
-        id: newId('sale-item'),
+        id: newId("sale-item"),
         saleId: sale.id,
         productId: item.productId,
         batchId: item.batchId,
@@ -128,13 +146,13 @@ export async function completeSale(
       await database.saleItems.bulkAdd(items);
       await database.stockMovements.bulkAdd(
         plan.movements.map((m) => ({
-          id: newId('movement'),
+          id: newId("movement"),
           productId: m.productId,
           batchId: m.batchId,
           movementType: m.movementType,
           quantityChangeBaseUnits: m.quantityChangeBaseUnits,
           looseQuantityChange: m.looseQuantityChange,
-          referenceType: 'sale',
+          referenceType: "sale",
           referenceId: sale.id,
           reason: m.reason ?? null,
           deviceId,
@@ -143,34 +161,49 @@ export async function completeSale(
       );
       if (plan.cashReceivedPaisa > 0) {
         await database.cashLedger.add({
-          id: newId('cash'),
-          type: 'cash_sale',
+          id: newId("cash"),
+          type: "cash_sale",
           amountPaisa: plan.cashReceivedPaisa,
-          referenceType: 'sale',
+          referenceType: "sale",
           referenceId: sale.id,
-          note: plan.bakiPaisa > 0 ? `বাকি: ${sale.bakiName ?? ''}` : null,
+          note: plan.bakiPaisa > 0 ? `বাকি: ${sale.bakiName ?? ""}` : null,
           deviceId,
           createdAt: nowIso,
           businessDate,
         });
       }
       if (plan.registerEntries.length > 0) {
-        const entries: AntibioticRegisterRecord[] = plan.registerEntries.map((e) => ({
-          id: newId('antibiotic'),
-          saleId: sale.id,
-          productId: e.productId,
-          productNameSnapshot: e.productNameSnapshot,
-          strength: e.strength,
-          quantityBaseUnits: e.quantityBaseUnits,
-          prescriptionReference: e.prescriptionReference,
-          totalPaisa: e.totalPaisa,
-          businessDate,
-          status: 'active',
-          createdAt: nowIso,
-        }));
+        const entries: AntibioticRegisterRecord[] = plan.registerEntries.map(
+          (e) => ({
+            id: newId("antibiotic"),
+            saleId: sale.id,
+            productId: e.productId,
+            productNameSnapshot: e.productNameSnapshot,
+            strength: e.strength,
+            quantityBaseUnits: e.quantityBaseUnits,
+            prescriptionReference: e.prescriptionReference,
+            totalPaisa: e.totalPaisa,
+            businessDate,
+            status: "active",
+            createdAt: nowIso,
+          }),
+        );
         await database.antibioticRegister.bulkAdd(entries);
       }
       if (input.heldBillId) await database.heldBills.delete(input.heldBillId);
+      await recordEvent(database, {
+        deviceId,
+        type: "sale_completed",
+        entityType: "sale",
+        entityId: sale.id,
+        payload: {
+          totalPaisa: sale.totalPaisa,
+          cashReceivedPaisa: sale.cashReceivedPaisa,
+          bakiPaisa: sale.bakiPaisa,
+          itemLines: items.length,
+          businessDate,
+        },
+      });
 
       return { sale, items, alreadyExisted: false };
     },
@@ -185,15 +218,22 @@ async function reverseSaleInTransaction(
   now: Date,
 ): Promise<SaleRecord> {
   const sale = await database.sales.get(saleId);
-  if (!sale) throw new SaleError('SALE_NOT_FOUND', 'বিক্রি পাওয়া যায়নি');
-  if (sale.status !== 'completed') throw new SaleError('SALE_NOT_COMPLETED', 'এই বিক্রি আগেই বাতিল');
-  const items = await database.saleItems.where('saleId').equals(saleId).toArray();
-  const movements = await database.stockMovements.where('referenceId').equals(saleId).toArray();
+  if (!sale) throw new SaleError("SALE_NOT_FOUND", "বিক্রি পাওয়া যায়নি");
+  if (sale.status !== "completed")
+    throw new SaleError("SALE_NOT_COMPLETED", "এই বিক্রি আগেই বাতিল");
+  const items = await database.saleItems
+    .where("saleId")
+    .equals(saleId)
+    .toArray();
+  const movements = await database.stockMovements
+    .where("referenceId")
+    .equals(saleId)
+    .toArray();
   const batches = await database.batches.toArray();
   const undo = planUndoSale(
     batches,
     items,
-    movements.filter((m) => m.movementType === 'sale'),
+    movements.filter((m) => m.movementType === "sale"),
     sale.cashReceivedPaisa,
     now,
   );
@@ -203,13 +243,13 @@ async function reverseSaleInTransaction(
   }
   await database.stockMovements.bulkAdd(
     undo.movements.map((m) => ({
-      id: newId('movement'),
+      id: newId("movement"),
       productId: m.productId,
       batchId: m.batchId,
       movementType: m.movementType,
       quantityChangeBaseUnits: m.quantityChangeBaseUnits,
       looseQuantityChange: m.looseQuantityChange,
-      referenceType: 'sale_undo',
+      referenceType: "sale_undo",
       referenceId: sale.id,
       reason: m.reason ?? null,
       deviceId,
@@ -218,46 +258,74 @@ async function reverseSaleInTransaction(
   );
   if (undo.cashRefundPaisa > 0) {
     await database.cashLedger.add({
-      id: newId('cash'),
-      type: 'customer_refund',
+      id: newId("cash"),
+      type: "customer_refund",
       amountPaisa: -undo.cashRefundPaisa,
-      referenceType: 'sale_undo',
+      referenceType: "sale_undo",
       referenceId: sale.id,
-      note: 'বিক্রি বাতিল/সংশোধন',
+      note: "বিক্রি বাতিল/সংশোধন",
       deviceId,
       createdAt: nowIso,
       businessDate: businessDateOf(now),
     });
   }
-  const register = await database.antibioticRegister.where('saleId').equals(saleId).toArray();
+  const register = await database.antibioticRegister
+    .where("saleId")
+    .equals(saleId)
+    .toArray();
   for (const entry of register) {
-    await database.antibioticRegister.put({ ...entry, status: 'cancelled' });
+    await database.antibioticRegister.put({ ...entry, status: "cancelled" });
   }
-  const cancelled: SaleRecord = { ...sale, status: 'cancelled', updatedAt: nowIso };
+  const cancelled: SaleRecord = {
+    ...sale,
+    status: "cancelled",
+    updatedAt: nowIso,
+  };
   await database.sales.put(cancelled);
   return cancelled;
 }
 
-export async function undoSale(saleId: string, database: DispensaryDb = db): Promise<SaleRecord> {
+export async function undoSale(
+  saleId: string,
+  database: DispensaryDb = db,
+): Promise<SaleRecord> {
   const deviceId = await getDeviceId(database);
-  return database.transaction(
-    'rw',
+  const cancelled = await database.transaction(
+    "rw",
     [
-      database.batches, database.sales, database.saleItems,
-      database.stockMovements, database.cashLedger, database.antibioticRegister,
+      database.batches,
+      database.sales,
+      database.saleItems,
+      database.stockMovements,
+      database.cashLedger,
+      database.antibioticRegister,
     ],
     () => reverseSaleInTransaction(saleId, database, deviceId, new Date()),
   );
+  await recordEvent(database, {
+    deviceId,
+    type: "sale_undone",
+    entityType: "sale",
+    entityId: saleId,
+    payload: { totalPaisa: cancelled.totalPaisa },
+  });
+  return cancelled;
 }
 
 export async function getLastCompletedSale(
   database: DispensaryDb = db,
 ): Promise<{ sale: SaleRecord; items: SaleItemRecord[] } | null> {
-  const sales = await database.sales.where('status').equals('completed').toArray();
+  const sales = await database.sales
+    .where("status")
+    .equals("completed")
+    .toArray();
   if (sales.length === 0) return null;
   sales.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const sale = sales[0];
-  const items = await database.saleItems.where('saleId').equals(sale.id).toArray();
+  const items = await database.saleItems
+    .where("saleId")
+    .equals(sale.id)
+    .toArray();
   return { sale, items };
 }
 
@@ -266,11 +334,17 @@ export async function getRecentProductIds(
   limit = 8,
   database: DispensaryDb = db,
 ): Promise<string[]> {
-  const sales = await database.sales.where('status').equals('completed').toArray();
+  const sales = await database.sales
+    .where("status")
+    .equals("completed")
+    .toArray();
   sales.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const seen: string[] = [];
   for (const sale of sales.slice(0, 30)) {
-    const items = await database.saleItems.where('saleId').equals(sale.id).toArray();
+    const items = await database.saleItems
+      .where("saleId")
+      .equals(sale.id)
+      .toArray();
     for (const item of items) {
       if (!seen.includes(item.productId)) seen.push(item.productId);
       if (seen.length >= limit) return seen;
@@ -290,10 +364,10 @@ export async function holdBill(
   input: HeldBillInput,
   database: DispensaryDb = db,
 ): Promise<HeldBillRecord> {
-  if (input.lines.length === 0) throw new SaleError('EMPTY_CART', 'কার্ট খালি');
+  if (input.lines.length === 0) throw new SaleError("EMPTY_CART", "কার্ট খালি");
   const now = new Date().toISOString();
   const record: HeldBillRecord = {
-    id: newId('held'),
+    id: newId("held"),
     itemsJson: JSON.stringify(input.lines),
     discountJson: input.discount ? JSON.stringify(input.discount) : null,
     roundingMode: input.roundingMode,
@@ -303,10 +377,18 @@ export async function holdBill(
     updatedAt: now,
   };
   await database.heldBills.add(record);
+  await recordEvent(database, {
+    type: "bill_held",
+    entityType: "heldBill",
+    entityId: record.id,
+    payload: { totalPaisa: record.totalPaisa, itemCount: record.itemCount },
+  });
   return record;
 }
 
-export async function listHeldBills(database: DispensaryDb = db): Promise<HeldBillRecord[]> {
+export async function listHeldBills(
+  database: DispensaryDb = db,
+): Promise<HeldBillRecord[]> {
   const bills = await database.heldBills.toArray();
   return bills.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
@@ -314,14 +396,24 @@ export async function listHeldBills(database: DispensaryDb = db): Promise<HeldBi
 export function parseHeldBill(bill: HeldBillRecord): HeldBillInput {
   return {
     lines: JSON.parse(bill.itemsJson) as CartLine[],
-    discount: bill.discountJson ? (JSON.parse(bill.discountJson) as DiscountInput) : null,
-    roundingMode: (bill.roundingMode as RoundingMode) || 'exact',
+    discount: bill.discountJson
+      ? (JSON.parse(bill.discountJson) as DiscountInput)
+      : null,
+    roundingMode: (bill.roundingMode as RoundingMode) || "exact",
     totalPaisa: bill.totalPaisa,
   };
 }
 
-export async function deleteHeldBill(id: string, database: DispensaryDb = db): Promise<void> {
+export async function deleteHeldBill(
+  id: string,
+  database: DispensaryDb = db,
+): Promise<void> {
   await database.heldBills.delete(id);
+  await recordEvent(database, {
+    type: "held_bill_deleted",
+    entityType: "heldBill",
+    entityId: id,
+  });
 }
 
 export async function listAntibioticRegister(
@@ -329,8 +421,8 @@ export async function listAntibioticRegister(
   database: DispensaryDb = db,
 ): Promise<AntibioticRegisterRecord[]> {
   const entries = await database.antibioticRegister
-    .where('status')
-    .equals('active')
+    .where("status")
+    .equals("active")
     .toArray();
   return entries
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
