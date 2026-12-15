@@ -35,6 +35,19 @@ export interface PurchaseItemRecord {
   quantityBaseUnits: number; freeQuantityBaseUnits: number; lineTotalCostPaisa: number;
   expiryYearMonth: string; batchNumber: string | null;
 }
+export interface SupplierLedgerRecord {
+  id: string; supplierId: string;
+  type: 'purchase_due' | 'payment' | 'adjustment';
+  /** Signed change to supplier balance: purchase due +, payment -, adjustment ±. */
+  balanceDeltaPaisa: number;
+  referenceType: string; referenceId: string | null; note: string | null;
+  businessDate: string; deviceId: string; createdAt: string;
+}
+export interface ShoppingListItemRecord {
+  id: string; productId: string; targetQuantityBaseUnits: number;
+  note: string | null; status: 'open' | 'bought' | 'dismissed';
+  createdAt: string; updatedAt: string;
+}
 export interface MetaRecord { key: string; value: string; updatedAt: string; }
 export interface HeldBillRecord {
   id: string; itemsJson: string; discountJson: string | null; roundingMode: string;
@@ -59,6 +72,8 @@ export class DispensaryDb extends Dexie {
   meta!: EntityTable<MetaRecord, 'key'>;
   heldBills!: EntityTable<HeldBillRecord, 'id'>;
   antibioticRegister!: EntityTable<AntibioticRegisterRecord, 'id'>;
+  supplierLedger!: EntityTable<SupplierLedgerRecord, 'id'>;
+  shoppingListItems!: EntityTable<ShoppingListItemRecord, 'id'>;
 
   constructor(name = 'dispensary-hisab') {
     super(name);
@@ -78,6 +93,11 @@ export class DispensaryDb extends Dexie {
     this.version(2).stores({
       heldBills: 'id, createdAt',
       antibioticRegister: 'id, saleId, productId, businessDate, status, createdAt',
+    });
+    // Phase 4: supplier due ledger + manual shopping-list items.
+    this.version(3).stores({
+      supplierLedger: 'id, supplierId, type, referenceId, businessDate, createdAt',
+      shoppingListItems: 'id, productId, status, createdAt',
     });
   }
 }

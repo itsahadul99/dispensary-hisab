@@ -121,12 +121,29 @@ export async function addProduct(input: NewProductInput, database: DispensaryDb 
 }
 
 export async function getHomeCounts(database: DispensaryDb = db) {
-  const rows = await listStockRows(database);
+  const [rows, suppliers, supplierLedger, pendingPurchases] = await Promise.all([
+    listStockRows(database),
+    database.suppliers.toArray(),
+    database.supplierLedger.toArray(),
+    database.purchases.where('status').equals('pending_entry').toArray(),
+  ]);
+  const balanceBySupplier = new Map<string, number>();
+  for (const supplier of suppliers) balanceBySupplier.set(supplier.id, supplier.openingDuePaisa);
+  for (const entry of supplierLedger) {
+    balanceBySupplier.set(
+      entry.supplierId,
+      (balanceBySupplier.get(entry.supplierId) ?? 0) + entry.balanceDeltaPaisa,
+    );
+  }
+  const dueBalances = [...balanceBySupplier.values()].filter((b) => b > 0);
   return {
     productCount: rows.length,
     lowStockCount: rows.filter((r) => r.isLowStock).length,
     nearExpiryCount: rows.filter((r) => r.expirySeverity === 'critical_30' || r.expirySeverity === 'warning_90' || r.expirySeverity === 'expired').length,
     pendingFixCount: rows.filter((r) => r.batches.some((b) => b.status === 'quarantined')).length,
     stockValueCostPaisa: rows.reduce((s, r) => s + r.stockValueCostPaisa, 0),
+    supplierDueTotalPaisa: dueBalances.reduce((s, b) => s + b, 0),
+    supplierDueCount: dueBalances.length,
+    pendingPurchaseCount: pendingPurchases.length,
   };
 }

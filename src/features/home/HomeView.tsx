@@ -81,7 +81,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
             <p className="text-xs font-medium text-slate-500">সরবরাহকারী বাকি</p>
             <p className="mt-1 text-xl font-bold text-amber-700 tabular-nums">
-              {formatTaka(0)}
+              {formatTaka(counts?.supplierDueTotalPaisa ?? 0)}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
@@ -134,7 +134,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 সরবরাহকারী বাকি আছে
               </span>
               <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 tabular-nums">
-                ০ জন
+                {counts?.supplierDueCount ?? 0} জন
               </span>
             </button>
             <button
@@ -146,7 +146,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 কেনা এন্ট্রি বাকি আছে
               </span>
               <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 tabular-nums">
-                ০ টি
+                {counts?.pendingPurchaseCount ?? 0} টি
               </span>
             </button>
           </div>
@@ -186,7 +186,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
       <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
         <ClipboardList className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
         <span>
-          ধাপ ২: অফলাইন ডাটাবেস ও ক্যাটালগ চালু। ওষুধ {counts?.productCount ?? 0} টি, স্টক মূল্য {formatTaka(counts?.stockValueCostPaisa ?? 0)}। পরের ধাপে বিক্রি স্ক্রিন আসবে।
+          ধাপ ৪: কেনা ও সরবরাহকারী বাকি চালু। ওষুধ {counts?.productCount ?? 0} টি, স্টক মূল্য {formatTaka(counts?.stockValueCostPaisa ?? 0)}।
         </span>
       </div>
     </div>
