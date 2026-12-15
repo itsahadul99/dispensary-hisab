@@ -49,6 +49,12 @@ export interface ShoppingListItemRecord {
   createdAt: string; updatedAt: string;
 }
 export interface MetaRecord { key: string; value: string; updatedAt: string; }
+export interface DayCloseRecord {
+  id: string; businessDate: string; expectedPaisa: number; countedPaisa: number;
+  differencePaisa: number; reason: string | null; noteCountsJson: string | null;
+  summaryJson: string; nextOpeningPaisa: number; status: 'closed';
+  deviceId: string; createdAt: string;
+}
 export interface HeldBillRecord {
   id: string; itemsJson: string; discountJson: string | null; roundingMode: string;
   totalPaisa: number; itemCount: number; createdAt: string; updatedAt: string;
@@ -74,6 +80,7 @@ export class DispensaryDb extends Dexie {
   antibioticRegister!: EntityTable<AntibioticRegisterRecord, 'id'>;
   supplierLedger!: EntityTable<SupplierLedgerRecord, 'id'>;
   shoppingListItems!: EntityTable<ShoppingListItemRecord, 'id'>;
+  dayCloses!: EntityTable<DayCloseRecord, 'id'>;
 
   constructor(name = 'dispensary-hisab') {
     super(name);
@@ -98,6 +105,10 @@ export class DispensaryDb extends Dexie {
     this.version(3).stores({
       supplierLedger: 'id, supplierId, type, referenceId, businessDate, createdAt',
       shoppingListItems: 'id, productId, status, createdAt',
+    });
+    // Phase 5: day-close reports (closed day is never silently edited).
+    this.version(4).stores({
+      dayCloses: 'id, businessDate, createdAt',
     });
   }
 }
