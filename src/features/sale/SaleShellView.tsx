@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PauseCircle, Printer, RotateCcw, Search, Trash2 } from "lucide-react";
+import { PauseCircle, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ScreenHeader } from "../../components/StatusBadge";
+import { MedicineSearchField } from "../../components/MedicineSearchField";
 import { db, newId, type HeldBillRecord } from "../../db/database";
 import {
   completeSale,
@@ -341,21 +342,11 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
         </p>
       ) : null}
 
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-ink3"
-          aria-hidden="true"
-        />
-        <input
-          data-search-input
-          ref={searchRef}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="ওষুধ খুঁজুন: napa, nepa, seclo, paracetamol…"
-          className="min-h-14 w-full rounded-2xl border-2 border-accent bg-card pr-4 pl-12 text-lg font-semibold focus:ring-4 focus:ring-accentsoft focus:outline-none"
-        />
-      </div>
+      <MedicineSearchField
+        value={query}
+        onChange={setQuery}
+        inputRef={searchRef}
+      />
 
       {!query.trim() && recentProducts.length > 0 ? (
         <div>

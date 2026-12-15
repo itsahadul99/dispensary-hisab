@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { ExpiryBadge, ScreenHeader } from "../../components/StatusBadge";
+import { ScreenHeader } from "../../components/StatusBadge";
+import { MedicineSearchField } from "../../components/MedicineSearchField";
+import {
+  BatchStockCard,
+  EmptyState,
+  ProductStockCard,
+} from "../../components/StockItemCard";
+import { useMedicineEditor } from "../../components/useMedicineEditor";
 import {
   addOpeningStock,
   addProduct,
@@ -14,11 +21,9 @@ import {
 } from "../../db/stockService";
 import { useLiveData } from "../../db/useLiveData";
 import { formatTaka, takaToPaisa } from "../../domain/money";
-import { StockEditPanel } from "./StockEditPanel";
 import {
   bucketExpiryEntries,
   quarantineActionFor,
-  severityOfHealthClass,
   type BatchHealthEntry,
 } from "../../domain/stockHealth";
 
@@ -62,8 +67,7 @@ export function StockShellView({
   const [newAliases, setNewAliases] = useState("");
   const [newThreshold, setNewThreshold] = useState("");
   const [newAntibiotic, setNewAntibiotic] = useState(false);
-  const [editProductId, setEditProductId] = useState<string | null>(null);
-  const [editBatchId, setEditBatchId] = useState<string | undefined>(undefined);
+  const editor = useMedicineEditor();
 
   const [filter, setFilter] = useState<StockFilter>(
     initialFilter === "low" ||
@@ -80,6 +84,7 @@ export function StockShellView({
     () => listStockRows(undefined, query),
     [query],
   );
+  const { data: allRows } = useLiveData(() => listStockRows(), []);
   const { data: healthEntries } = useLiveData(
     () => listBatchHealthEntries(),
     [],
@@ -171,14 +176,7 @@ export function StockShellView({
         subtitle="অফলাইন ডাটাবেস • সিল করা স্ট্রিপ + খোলা পিস"
         onBack={onBack}
       />
-      <input
-        data-search-input
-        autoFocus
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="ওষুধ খুঁজুন: napa, nepa, paracetamol, seclo…"
-        className="min-h-14 w-full rounded-2xl border-2 border-accent bg-card px-4 text-lg font-semibold"
-      />
+      <MedicineSearchField value={query} onChange={setQuery} autoFocus />
       <p className="text-base font-semibold text-ink2">
         ওষুধে ট্যাপ করলে দাম, পরিমাণ, মেয়াদ ঠিক করা যাবে।
       </p>
@@ -192,23 +190,9 @@ export function StockShellView({
           {message}
         </p>
       ) : null}
+      {editor.messageBanner}
 
-      {editProductId
-        ? (() => {
-            const editRow = (rows ?? []).find(
-              (r) => r.product.id === editProductId,
-            );
-            return editRow ? (
-              <StockEditPanel
-                key={`${editRow.product.id}-${editBatchId ?? ""}`}
-                row={editRow}
-                initialBatchId={editBatchId}
-                onClose={() => setEditProductId(null)}
-                onSaved={setMessage}
-              />
-            ) : null;
-          })()
-        : null}
+      {editor.sheet(allRows ?? rows)}
 
       <section className="rounded-2xl border border-line bg-card p-4">
         <h3 className="text-lg font-bold">শুরুর স্টক এন্ট্রি</h3>
@@ -453,57 +437,11 @@ export function StockShellView({
           {batchEntries.map((entry) => {
             const action = quarantineActionFor(entry);
             return (
-              <div
+              <BatchStockCard
                 key={entry.batch.id}
-                className="rounded-2xl border border-line bg-card p-4"
+                entry={entry}
+                onEdit={() => editor.open(entry.product.id, entry.batch.id)}
               >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-lg font-bold">
-                      {entry.product.brandName} {entry.product.strength}{" "}
-                      {entry.product.dosageForm}
-                    </h3>
-                    <p className="text-base text-ink2">
-                      ব্যাচ {entry.batch.batchNumber ?? "জানা নাই"} • সরবরাহকারী{" "}
-                      {entry.supplierName ?? "জানা নাই"} • কেনা মূল্য{" "}
-                      {formatTaka(entry.costValuePaisa)}
-                      {entry.daysRemaining !== null
-                        ? ` • ${entry.daysRemaining >= 0 ? `${entry.daysRemaining} দিন বাকি` : `${Math.abs(entry.daysRemaining)} দিন আগে মেয়াদ শেষ`}`
-                        : " • মেয়াদ জানা নাই"}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-xl bg-raised px-3 py-1.5 font-bold text-ink tabular-nums">
-                      {entry.stockLabel}
-                    </span>
-                    {entry.batch.expiryYearMonth ? (
-                      <ExpiryBadge
-                        severity={severityOfHealthClass(entry.healthClass)}
-                        expiryYearMonth={entry.batch.expiryYearMonth}
-                      />
-                    ) : (
-                      <span className="rounded-full bg-raised px-2.5 py-0.5 text-base font-bold">
-                        মেয়াদ জানা নাই
-                      </span>
-                    )}
-                    {entry.isQuarantined ? (
-                      <span className="rounded-full bg-dangerbg px-2.5 py-0.5 text-base font-bold text-dangerink">
-                        কোয়ারেন্টিন
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditProductId(entry.product.id);
-                    setEditBatchId(entry.batch.id);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="mt-3 mr-2 min-h-12 rounded-xl border border-accent bg-card px-4 font-bold text-accentdark"
-                >
-                  দাম/পরিমাণ ঠিক করুন
-                </button>
                 {action === "quarantine" ? (
                   <button
                     type="button"
@@ -571,75 +509,24 @@ export function StockShellView({
                     </button>
                   </div>
                 ) : null}
-              </div>
+              </BatchStockCard>
             );
           })}
           {batchEntries.length === 0 ? (
-            <p className="rounded-2xl bg-card p-6 text-center font-bold">
-              এই তালিকায় কিছু নাই
-            </p>
+            <EmptyState>এই তালিকায় কিছু নাই</EmptyState>
           ) : null}
         </div>
       ) : (
         <div className="space-y-3">
           {(visibleRows ?? []).map((row) => (
-            <button
+            <ProductStockCard
               key={row.product.id}
-              type="button"
-              onClick={() => {
+              row={row}
+              onEdit={() => {
                 setSelectedId(row.product.id);
-                setEditProductId(row.product.id);
-                setEditBatchId(undefined);
+                editor.open(row.product.id);
               }}
-              className="flex w-full flex-col justify-between gap-3 rounded-2xl border border-line bg-card p-4 text-left sm:flex-row sm:items-center"
-            >
-              <div>
-                <h3 className="text-lg font-bold">
-                  {row.product.brandName} {row.product.strength}{" "}
-                  {row.product.dosageForm}
-                  {row.product.isDemo ? (
-                    <span className="ml-2 rounded bg-warnbg px-2 py-0.5 text-base text-warnink">
-                      ডেমো
-                    </span>
-                  ) : null}
-                  {row.product.isAntibiotic ? (
-                    <span className="ml-2 rounded bg-dangerbg px-2 py-0.5 text-base text-dangerink">
-                      অ্যান্টিবায়োটিক
-                    </span>
-                  ) : null}
-                </h3>
-                <p className="text-base text-ink2">
-                  {row.product.genericName} • {row.product.company} • MRP{" "}
-                  {formatTaka(
-                    row.product.defaultMrpPerStripPaisa ??
-                      row.product.defaultMrpPerBaseUnitPaisa,
-                  )}
-                  {row.product.piecesPerStrip > 1 ? "/strip" : ""}
-                </p>
-                {row.isLowStock ? (
-                  <p className="text-base font-bold text-dangerink">স্টক কম</p>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="rounded-xl bg-raised px-3 py-1.5 font-bold text-ink tabular-nums">
-                  {row.stockLabel}
-                </span>
-                {row.nearestExpiry ? (
-                  <ExpiryBadge
-                    severity={
-                      row.expirySeverity === "unknown"
-                        ? "warning_90"
-                        : row.expirySeverity
-                    }
-                    expiryYearMonth={row.nearestExpiry}
-                  />
-                ) : (
-                  <span className="rounded-full bg-raised px-2.5 py-0.5 text-base font-bold">
-                    মেয়াদ জানা নাই
-                  </span>
-                )}
-              </div>
-            </button>
+            />
           ))}
           {visibleRows && visibleRows.length === 0 ? (
             <div className="rounded-2xl bg-card p-6 text-center">
