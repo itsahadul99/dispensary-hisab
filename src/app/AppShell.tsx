@@ -11,6 +11,12 @@ import {
 } from 'lucide-react';
 import { OfflineSyncBadge } from '../components/StatusBadge';
 import type { AppScreen } from '../domain/types';
+import {
+  FOCUS_SEARCH_EVENT,
+  SALE_DONE_EVENT,
+  isEditableTarget,
+  shortcutForKey,
+} from './shortcuts';
 
 interface AppShellProps {
   activeScreen: AppScreen;
@@ -30,13 +36,13 @@ const PRIMARY_NAV: NavItem[] = [
   { id: 'sale', label: 'বিক্রি', shortcut: 'F2', icon: ShoppingBag },
   { id: 'stock', label: 'স্টক', shortcut: 'F3', icon: Boxes },
   { id: 'purchase', label: 'কেনা', shortcut: 'F4', icon: PackagePlus },
-  { id: 'cash', label: 'হিসাব', icon: Calculator },
+  { id: 'cash', label: 'হিসাব', shortcut: 'F5', icon: Calculator },
 ];
 
 const SECONDARY_NAV: NavItem[] = [
-  { id: 'suppliers', label: 'সরবরাহকারী', icon: Users },
-  { id: 'reports', label: 'রিপোর্ট', icon: BarChart3 },
-  { id: 'settings', label: 'সেটিংস', icon: Settings },
+  { id: 'suppliers', label: 'সরবরাহকারী', shortcut: 'F6', icon: Users },
+  { id: 'reports', label: 'রিপোর্ট', shortcut: 'F7', icon: BarChart3 },
+  { id: 'settings', label: 'সেটিংস', shortcut: 'F8', icon: Settings },
 ];
 
 export function AppShell({
@@ -61,20 +67,32 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    // Section 6 laptop keyboard shortcuts: F2 sale, F3 stock, F4 purchase, Esc back
+    // Section 6 laptop shortcuts (see shortcuts.ts). Typing in a field is
+    // never intercepted except Ctrl+K / Ctrl+Enter / F-keys.
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'F2') {
+      const action = shortcutForKey({
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        isEditableTarget: isEditableTarget(event.target),
+      });
+      if (!action) return;
+      if (action.type === 'navigate') {
+        if (action.screen === activeScreen && action.screen === 'home') return;
         event.preventDefault();
-        onNavigate('sale');
-      } else if (event.key === 'F3') {
+        onNavigate(action.screen);
+      } else if (action.type === 'focus-search') {
         event.preventDefault();
-        onNavigate('stock');
-      } else if (event.key === 'F4') {
+        window.dispatchEvent(new CustomEvent(FOCUS_SEARCH_EVENT));
+        document
+          .querySelector<HTMLInputElement>('[data-search-input]')
+          ?.focus();
+      } else if (action.type === 'sale-done') {
         event.preventDefault();
-        onNavigate('purchase');
-      } else if (event.key === 'Escape' && activeScreen !== 'home') {
-        event.preventDefault();
-        onNavigate('home');
+        window.dispatchEvent(new CustomEvent(SALE_DONE_EVENT));
+      } else if (action.type === 'blur-field') {
+        (event.target as HTMLElement | null)?.blur?.();
       }
     };
 
@@ -92,7 +110,7 @@ export function AppShell({
     <div className="min-h-dvh bg-slate-100 text-slate-900">
       {/* Top App Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <button
             type="button"
             onClick={() => onNavigate('home')}
@@ -115,11 +133,11 @@ export function AppShell({
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-7xl gap-6 px-3 pt-4 pb-24 sm:px-6 lg:pb-8">
+      <div className="mx-auto flex max-w-[1600px] gap-6 px-3 pt-4 pb-24 sm:px-6 lg:pb-8 xl:gap-8 xl:px-8">
         {/* Laptop Sidebar Navigation */}
         <aside
           aria-label="সাইডবার মেনু"
-          className="hidden w-64 shrink-0 lg:block"
+          className="hidden w-64 shrink-0 lg:block xl:w-72"
         >
           <nav className="sticky top-20 space-y-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs">
             <div className="space-y-1">
@@ -167,14 +185,27 @@ export function AppShell({
                       key={item.id}
                       type="button"
                       onClick={() => onNavigate(item.id)}
-                      className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${
+                      className={`flex min-h-12 w-full items-center justify-between rounded-xl px-3.5 text-sm font-semibold transition ${
                         active
                           ? 'bg-slate-900 text-white'
                           : 'text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                      <span>{item.label}</span>
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </span>
+                      {item.shortcut ? (
+                        <kbd
+                          className={`rounded px-1.5 py-0.5 text-xs ${
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {item.shortcut}
+                        </kbd>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -183,7 +214,8 @@ export function AppShell({
 
             <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
               <p className="font-bold text-slate-700">কিবোর্ড শর্টকাট</p>
-              <p className="mt-1">F2 বিক্রি • F3 স্টক • F4 কেনা • Esc হোম</p>
+              <p className="mt-1">F2 বিক্রি • F3 স্টক • F4 কেনা • F5 হিসাব • Esc হোম</p>
+              <p className="mt-1">Ctrl+K সার্চ • Ctrl+Enter Done • Ctrl+1–8 স্ক্রিন</p>
             </div>
           </nav>
         </aside>
