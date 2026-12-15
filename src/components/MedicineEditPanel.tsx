@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import type { StockRow } from "../../db/repositories";
-import { editProductAndBatch, editProductOnly } from "../../db/stockService";
-import { formatTaka, paisaToTakaString, takaToPaisa } from "../../domain/money";
-import { splitSealedLoose } from "../../domain/stockEdit";
-import { formatStockDisplay } from "../../domain/units";
+import type { StockRow } from "../db/repositories";
+import { editProductAndBatch, editProductOnly } from "../db/stockService";
+import { formatTaka, paisaToTakaString, takaToPaisa } from "../domain/money";
+import { splitSealedLoose } from "../domain/stockEdit";
+import { formatStockDisplay } from "../domain/units";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg";
@@ -18,11 +18,11 @@ function parseTaka(text: string): number {
 }
 
 /**
- * Tap a medicine in the stock list -> fix its price, name, or the actual
+ * Tap a medicine in any list (stock, reports, shopping list) -> fix its price, name, or the actual
  * count on the shelf. Quantity changes ask for a reason and are recorded
  * as an adjustment movement; price changes apply from the next sale.
  */
-export function StockEditPanel({
+export function MedicineEditPanel({
   row,
   initialBatchId,
   onClose,

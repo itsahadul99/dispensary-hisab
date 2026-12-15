@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { ExpiryBadge, ScreenHeader } from "../../components/StatusBadge";
+import { ScreenHeader } from "../../components/StatusBadge";
+import {
+  BatchStockCard,
+  EmptyState,
+  ProductStockCard,
+} from "../../components/StockItemCard";
+import { useMedicineEditor } from "../../components/useMedicineEditor";
 import { getCashDayView } from "../../db/cashService";
 import {
   listPurchaseDetails,
@@ -14,7 +20,6 @@ import { cashLedgerTypeLabelBangla } from "../../domain/cashLedger";
 import { formatTaka } from "../../domain/money";
 import {
   bucketExpiryEntries,
-  severityOfHealthClass,
   type BatchHealthEntry,
 } from "../../domain/stockHealth";
 
@@ -27,35 +32,23 @@ const DETAIL_KEYS: ReportDetail[] = [
   "low","cash","sales","purchases","due",
 ];
 
-function BatchDetailList({ entries }: { entries: BatchHealthEntry[] }) {
+function BatchDetailList({
+  entries,
+  onEdit,
+}: {
+  entries: BatchHealthEntry[];
+  onEdit: (productId: string, batchId: string) => void;
+}) {
   if (entries.length === 0)
-    return <p className="rounded-xl bg-raised p-4 font-bold">এই তালিকায় কিছু নাই</p>;
+    return <EmptyState>এই তালিকায় কিছু নাই</EmptyState>;
   return (
     <div className="space-y-2">
       {entries.map((entry) => (
-        <div key={entry.batch.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-raised px-4 py-3">
-          <div>
-            <p className="text-lg font-bold">
-              {entry.product.brandName} {entry.product.strength} {entry.product.dosageForm}
-            </p>
-            <p className="text-base text-ink2 tabular-nums">
-              ব্যাচ {entry.batch.batchNumber ?? "জানা নাই"} • সরবরাহকারী{" "}
-              {entry.supplierName ?? "জানা নাই"} • কেনা মূল্য {formatTaka(entry.costValuePaisa)}
-              {entry.daysRemaining !== null
-                ? entry.daysRemaining >= 0
-                  ? ` • ${entry.daysRemaining} দিন বাকি`
-                  : ` • ${Math.abs(entry.daysRemaining)} দিন আগে মেয়াদ শেষ`
-                : " • মেয়াদ জানা নাই"}
-              {entry.isQuarantined ? " • কোয়ারেন্টিন (বিক্রি বন্ধ)" : ""}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-xl bg-card px-3 py-1.5 font-bold tabular-nums">{entry.stockLabel}</span>
-            {entry.batch.expiryYearMonth ? (
-              <ExpiryBadge severity={severityOfHealthClass(entry.healthClass)} expiryYearMonth={entry.batch.expiryYearMonth} />
-            ) : null}
-          </div>
-        </div>
+        <BatchStockCard
+          key={entry.batch.id}
+          entry={entry}
+          onEdit={() => onEdit(entry.product.id, entry.batch.id)}
+        />
       ))}
     </div>
   );
@@ -79,6 +72,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
     return { buckets: bucketExpiryEntries(entries), rows, cash, todaySales, recentSales, purchases, balances };
   }, []);
 
+  const editor = useMedicineEditor();
   const lowRows = data?.rows.filter((r) => r.isLowStock) ?? [];
   const dueRows = (data?.balances ?? []).filter((b) => b.balancePaisa !== 0);
   const totalDue = dueRows.reduce((s, b) => s + Math.max(0, b.balancePaisa), 0);
@@ -111,7 +105,9 @@ export function ReportsShellView({ onBack, initialDetail }: {
 
   return (
     <div className="space-y-4">
-      <ScreenHeader title="রিপোর্ট" subtitle="কার্ডে ট্যাপ করলেই বিস্তারিত তালিকা" onBack={onBack} />
+      <ScreenHeader title="রিপোর্ট" subtitle="কার্ডে ট্যাপ করলেই বিস্তারিত তালিকা, ওষুধে ট্যাপ করলেই দাম/পরিমাণ ঠিক করা যাবে" onBack={onBack} />
+      {editor.messageBanner}
+      {editor.sheet(data?.rows)}
       {!data ? (
         <p className="rounded-2xl bg-card p-6 text-center font-bold">লোড হচ্ছে…</p>
       ) : (
@@ -134,31 +130,30 @@ export function ReportsShellView({ onBack, initialDetail }: {
           {detail ? (
             <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
               <h3 className="text-lg font-bold">{detailTitle} — বিস্তারিত</h3>
-              {detail === "within30" ? <BatchDetailList entries={data.buckets.within30} /> : null}
-              {detail === "within60" ? <BatchDetailList entries={data.buckets.within60} /> : null}
-              {detail === "within90" ? <BatchDetailList entries={data.buckets.within90} /> : null}
-              {detail === "expired" ? <BatchDetailList entries={data.buckets.expired} /> : null}
+              {detail === "within30" ? <BatchDetailList entries={data.buckets.within30} onEdit={editor.open} /> : null}
+              {detail === "within60" ? <BatchDetailList entries={data.buckets.within60} onEdit={editor.open} /> : null}
+              {detail === "within90" ? <BatchDetailList entries={data.buckets.within90} onEdit={editor.open} /> : null}
+              {detail === "expired" ? <BatchDetailList entries={data.buckets.expired} onEdit={editor.open} /> : null}
               {detail === "quarantine" ? (
-                <BatchDetailList entries={[...data.buckets.quarantined,
-                  ...data.buckets.unknownExpiry.filter((e) => !e.isQuarantined)]} />
+                <BatchDetailList
+                  entries={[...data.buckets.quarantined,
+                    ...data.buckets.unknownExpiry.filter((e) => !e.isQuarantined)]}
+                  onEdit={editor.open}
+                />
               ) : null}
 
               {detail === "low" ? (
                 lowRows.length === 0 ? (
-                  <p className="rounded-xl bg-raised p-4 font-bold">স্টক কম ওষুধ নাই</p>
+                  <EmptyState>স্টক কম ওষুধ নাই</EmptyState>
                 ) : (
                   <div className="space-y-2">
                     {lowRows.map((row) => (
-                      <div key={row.product.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-raised px-4 py-3">
-                        <div>
-                          <p className="text-lg font-bold">{row.product.brandName} {row.product.strength}</p>
-                          <p className="text-base text-ink2 tabular-nums">
-                            {row.product.genericName} • সতর্কতা সীমা {row.product.lowStockThresholdBaseUnits} পিস
-                            • মেয়াদ {row.nearestExpiry ?? "জানা নাই"}
-                          </p>
-                        </div>
-                        <span className="rounded-xl bg-card px-3 py-1.5 font-bold text-dangerink tabular-nums">{row.stockLabel}</span>
-                      </div>
+                      <ProductStockCard
+                        key={row.product.id}
+                        row={row}
+                        extraMeta={`সতর্কতা সীমা ${row.product.lowStockThresholdBaseUnits} পিস`}
+                        onEdit={() => editor.open(row.product.id)}
+                      />
                     ))}
                   </div>
                 )
@@ -166,7 +161,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
 
               {detail === "cash" ? (
                 data.cash.events.length === 0 ? (
-                  <p className="rounded-xl bg-raised p-4 font-bold">আজ কোনো ক্যাশ এন্ট্রি নাই</p>
+                  <EmptyState>আজ কোনো ক্যাশ এন্ট্রি নাই</EmptyState>
                 ) : (
                   <div className="space-y-2">
                     {data.cash.events.map((event) => (
@@ -189,7 +184,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
 
               {detail === "sales" ? (
                 data.recentSales.length === 0 ? (
-                  <p className="rounded-xl bg-raised p-4 font-bold">এখনো বিক্রি নাই</p>
+                  <EmptyState>এখনো বিক্রি নাই</EmptyState>
                 ) : (
                   <div className="space-y-2">
                     {data.recentSales.map(({ sale, items, profitPaisa }) => (
@@ -225,7 +220,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
 
               {detail === "purchases" ? (
                 data.purchases.length === 0 ? (
-                  <p className="rounded-xl bg-raised p-4 font-bold">এখনো কেনা নাই</p>
+                  <EmptyState>এখনো কেনা নাই</EmptyState>
                 ) : (
                   <div className="space-y-2">
                     {data.purchases.map(({ purchase, supplierName, lines }) => (
@@ -264,7 +259,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
 
               {detail === "due" ? (
                 dueRows.length === 0 ? (
-                  <p className="rounded-xl bg-raised p-4 font-bold">কারো বাকি নাই</p>
+                  <EmptyState>কারো বাকি নাই</EmptyState>
                 ) : (
                   <div className="space-y-2">
                     {dueRows.map((row) => (

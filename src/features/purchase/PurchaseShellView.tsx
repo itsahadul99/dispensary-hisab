@@ -2,12 +2,14 @@ import { useMemo, useRef, useState } from "react";
 import {
   ClipboardList,
   PauseCircle,
-  Search,
   Trash2,
   Truck,
   UserCheck,
 } from "lucide-react";
 import { ScreenHeader } from "../../components/StatusBadge";
+import { MedicineSearchField } from "../../components/MedicineSearchField";
+import { useMedicineEditor } from "../../components/useMedicineEditor";
+import { listStockRows } from "../../db/repositories";
 import { db, newId, type PurchaseRecord } from "../../db/database";
 import {
   addShoppingListItem,
@@ -78,9 +80,10 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState("");
   const [errorText, setErrorText] = useState("");
   const [attemptId, setAttemptId] = useState(() => newId("purchase"));
+  const editor = useMedicineEditor();
 
   const { data } = useLiveData(async () => {
-    const [products, batches, suppliers, pending, shopping, recentIds] =
+    const [products, batches, suppliers, pending, shopping, recentIds, stockRows] =
       await Promise.all([
         db.products.toArray(),
         db.batches.toArray(),
@@ -88,8 +91,9 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
         listPendingPurchases(),
         listShoppingList(),
         getRecentPurchaseProductIds(8),
+        listStockRows(),
       ]);
-    return { products, batches, suppliers, pending, shopping, recentIds };
+    return { products, batches, suppliers, pending, shopping, recentIds, stockRows };
   });
 
   const products = data?.products ?? [];
@@ -475,20 +479,12 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
 
       {/* Medicine search + recent */}
       <section className="rounded-2xl border border-line bg-card p-4 ">
-        <label className="relative block">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink3"
-            aria-hidden="true"
-          />
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            data-search-input
-            placeholder="ওষুধ খুঁজুন (nepa, paracitamol...)"
-            className={`${inputCls} pl-10`}
-          />
-        </label>
+        <MedicineSearchField
+          value={query}
+          onChange={setQuery}
+          inputRef={searchRef}
+          placeholder="ওষুধ খুঁজুন (nepa, paracitamol...)"
+        />
         {recentProducts.length > 0 && !query.trim() && (
           <div className="mt-2 flex flex-wrap gap-2">
             {recentProducts.map((product) => (
@@ -559,6 +555,9 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
         </div>
       </section>
 
+      {editor.messageBanner}
+      {editor.sheet(data?.stockRows)}
+
       {/* Shopping list */}
       {(data?.shopping ?? []).length > 0 && (
         <section className="rounded-2xl border border-line bg-card p-4 ">
@@ -586,21 +585,30 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                         : ""}
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    disabled={!product}
-                    onClick={() =>
-                      product &&
-                      addProduct(
-                        product,
-                        entry.manualItemId,
-                        entry.suggestedStrips,
-                      )
-                    }
-                    className={`${chipCls} border-warnink bg-warnbg text-warnink`}
-                  >
-                    কিনেছি
-                  </button>
+                  <span className="flex shrink-0 flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => editor.open(entry.productId)}
+                      className={`${chipCls} border-accent bg-card text-accentdark`}
+                    >
+                      দাম/পরিমাণ ঠিক করুন
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!product}
+                      onClick={() =>
+                        product &&
+                        addProduct(
+                          product,
+                          entry.manualItemId,
+                          entry.suggestedStrips,
+                        )
+                      }
+                      className={`${chipCls} border-warnink bg-warnbg text-warnink`}
+                    >
+                      কিনেছি
+                    </button>
+                  </span>
                 </div>
               );
             })}
