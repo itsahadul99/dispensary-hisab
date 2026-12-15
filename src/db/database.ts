@@ -36,6 +36,15 @@ export interface PurchaseItemRecord {
   expiryYearMonth: string; batchNumber: string | null;
 }
 export interface MetaRecord { key: string; value: string; updatedAt: string; }
+export interface HeldBillRecord {
+  id: string; itemsJson: string; discountJson: string | null; roundingMode: string;
+  totalPaisa: number; itemCount: number; createdAt: string; updatedAt: string;
+}
+export interface AntibioticRegisterRecord {
+  id: string; saleId: string; productId: string; productNameSnapshot: string;
+  strength: string; quantityBaseUnits: number; prescriptionReference: string | null;
+  totalPaisa: number; businessDate: string; status: 'active' | 'cancelled'; createdAt: string;
+}
 
 export class DispensaryDb extends Dexie {
   products!: EntityTable<Product, 'id'>;
@@ -48,6 +57,8 @@ export class DispensaryDb extends Dexie {
   suppliers!: EntityTable<SupplierRecord, 'id'>;
   cashLedger!: EntityTable<CashLedgerEvent, 'id'>;
   meta!: EntityTable<MetaRecord, 'key'>;
+  heldBills!: EntityTable<HeldBillRecord, 'id'>;
+  antibioticRegister!: EntityTable<AntibioticRegisterRecord, 'id'>;
 
   constructor(name = 'dispensary-hisab') {
     super(name);
@@ -62,6 +73,11 @@ export class DispensaryDb extends Dexie {
       suppliers: 'id, name, isDemo',
       cashLedger: 'id, type, businessDate, referenceId, createdAt',
       meta: 'key',
+    });
+    // Phase 3: held bills (restored after refresh/reopen) + antibiotic register.
+    this.version(2).stores({
+      heldBills: 'id, createdAt',
+      antibioticRegister: 'id, saleId, productId, businessDate, status, createdAt',
     });
   }
 }
