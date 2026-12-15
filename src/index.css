@@ -1,8 +1,34 @@
 @import "tailwindcss";
 
+@theme {
+  --color-paper: #f6f1e6;
+  --color-card: #fffdf7;
+  --color-raised: #efe7d6;
+  --color-line: #d9cdb2;
+  --color-ink: #211c14;
+  --color-ink2: #554d3e;
+  --color-ink3: #6f6653;
+  --color-accent: #14663f;
+  --color-accentdark: #0e4f30;
+  --color-accentsoft: #e0ecdf;
+  --color-warnbg: #fdf0d2;
+  --color-warnink: #7a4a00;
+  --color-dangerbg: #fbe7e3;
+  --color-dangerink: #8f1d14;
+}
+
 @layer base {
   html {
-    font-family: 'Noto Sans Bengali', 'Hind Siliguri', 'Kalpurush', 'Vrinda', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 17px;
+    font-family:
+      "Noto Sans Bengali",
+      "Hind Siliguri",
+      "Kalpurush",
+      "Vrinda",
+      "Segoe UI",
+      system-ui,
+      -apple-system,
+      sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -11,6 +37,28 @@
   input,
   select {
     touch-action: manipulation;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  /* Counter use: big fields, no iOS zoom, visible focus in bright light. */
+  input,
+  select,
+  textarea {
+    min-height: 52px;
+    font-size: 17px;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .lucide {
+    stroke-width: 1.8;
   }
 }
 
@@ -40,10 +88,34 @@
     padding: 4mm;
     color: #000;
     background: #fff;
-    font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+    font-family: "Noto Sans Bengali", "Hind Siliguri", sans-serif;
   }
   @page {
     size: 80mm auto;
     margin: 2mm;
+  }
+}
+
+/* Signature: kata-strip perforation edge, from the blister strip the
+   shopkeeper cuts pieces from. Used on the primary action + header rule. */
+.strip-edge {
+  height: 8px;
+  background-image: radial-gradient(
+    circle,
+    var(--color-paper) 2.6px,
+    transparent 3.1px
+  );
+  background-size: 16px 8px;
+  background-position: center;
+  background-repeat: repeat-x;
+}
+
+.khata-rule {
+  border-bottom: 2px solid var(--color-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }

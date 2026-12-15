@@ -1,173 +1,277 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { PauseCircle, Printer, RotateCcw, Search, Trash2 } from 'lucide-react';
-import { ScreenHeader } from '../../components/StatusBadge';
-import { db, newId, type HeldBillRecord } from '../../db/database';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PauseCircle, Printer, RotateCcw, Search, Trash2 } from "lucide-react";
+import { ScreenHeader } from "../../components/StatusBadge";
+import { db, newId, type HeldBillRecord } from "../../db/database";
 import {
-  completeSale, deleteHeldBill, getLastCompletedSale, getRecentProductIds,
-  holdBill, listAntibioticRegister, listHeldBills, parseHeldBill, undoSale, SaleError,
-} from '../../db/saleService';
-import { useLiveData } from '../../db/useLiveData';
-import { formatTaka, takaToPaisa, type DiscountInput, type RoundingMode } from '../../domain/money';
-import { previewCart, cartLinesFromSaleItems, type CartLine } from '../../domain/saleCart';
-import { searchProducts } from '../../domain/search';
-import type { Product, SaleUnit } from '../../domain/types';
-import { formatStockDisplay } from '../../domain/units';
-import { SALE_DONE_EVENT } from '../../app/shortcuts';
-import { ReceiptPrint } from './ReceiptPrint';
+  completeSale,
+  deleteHeldBill,
+  getLastCompletedSale,
+  getRecentProductIds,
+  holdBill,
+  listAntibioticRegister,
+  listHeldBills,
+  parseHeldBill,
+  undoSale,
+  SaleError,
+} from "../../db/saleService";
+import { useLiveData } from "../../db/useLiveData";
+import {
+  formatTaka,
+  takaToPaisa,
+  type DiscountInput,
+  type RoundingMode,
+} from "../../domain/money";
+import {
+  previewCart,
+  cartLinesFromSaleItems,
+  type CartLine,
+} from "../../domain/saleCart";
+import { searchProducts } from "../../domain/search";
+import type { Product, SaleUnit } from "../../domain/types";
+import { formatStockDisplay } from "../../domain/units";
+import { SALE_DONE_EVENT } from "../../app/shortcuts";
+import { ReceiptPrint } from "./ReceiptPrint";
 
-const inputCls = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-semibold tabular-nums';
-const chipCls = 'min-h-11 rounded-xl border px-3 text-sm font-bold transition active:scale-[0.98]';
+const inputCls =
+  "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold tabular-nums";
+const chipCls =
+  "min-h-14 rounded-xl border-2 px-4 text-lg font-bold transition-colors active:scale-[0.98]";
 
 function parseTaka(text: string): number {
-  try { return Math.max(0, takaToPaisa(text || '0')); } catch { return 0; }
+  try {
+    return Math.max(0, takaToPaisa(text || "0"));
+  } catch {
+    return 0;
+  }
 }
 
 export function SaleShellView({ onBack }: { onBack: () => void }) {
   const searchRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const [lines, setLines] = useState<CartLine[]>([]);
-  const [discountMode, setDiscountMode] = useState<'taka' | 'percent'>('taka');
-  const [discountText, setDiscountText] = useState('');
-  const [roundingMode, setRoundingMode] = useState<RoundingMode>('exact');
-  const [gaveText, setGaveText] = useState('');
-  const [bakiName, setBakiName] = useState('');
+  const [discountMode, setDiscountMode] = useState<"taka" | "percent">("taka");
+  const [discountText, setDiscountText] = useState("");
+  const [roundingMode, setRoundingMode] = useState<RoundingMode>("exact");
+  const [gaveText, setGaveText] = useState("");
+  const [bakiName, setBakiName] = useState("");
   const [showBaki, setShowBaki] = useState(false);
-  const [prescriptionRef, setPrescriptionRef] = useState('');
+  const [prescriptionRef, setPrescriptionRef] = useState("");
   const [allowInsufficient, setAllowInsufficient] = useState(false);
   const [allowLoose, setAllowLoose] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  const [errorText, setErrorText] = useState('');
-  const [saleAttemptId, setSaleAttemptId] = useState(() => newId('sale'));
+  const [message, setMessage] = useState("");
+  const [errorText, setErrorText] = useState("");
+  const [saleAttemptId, setSaleAttemptId] = useState(() => newId("sale"));
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
   const [heldBillId, setHeldBillId] = useState<string | null>(null);
 
   const { data } = useLiveData(async () => {
-    const [products, batches, recentIds, held, last, register] = await Promise.all([
-      db.products.toArray(), db.batches.toArray(), getRecentProductIds(8),
-      listHeldBills(), getLastCompletedSale(), listAntibioticRegister(5),
-    ]);
+    const [products, batches, recentIds, held, last, register] =
+      await Promise.all([
+        db.products.toArray(),
+        db.batches.toArray(),
+        getRecentProductIds(8),
+        listHeldBills(),
+        getLastCompletedSale(),
+        listAntibioticRegister(5),
+      ]);
     return { products, batches, recentIds, held, last, register };
   });
 
-  useEffect(() => { searchRef.current?.focus(); }, []);
+  useEffect(() => {
+    searchRef.current?.focus();
+  }, []);
 
   const products = data?.products ?? [];
   const batches = data?.batches ?? [];
   const stockByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const b of batches) if (b.status === 'active') map.set(b.productId, (map.get(b.productId) ?? 0) + b.quantityBaseUnits);
+    for (const b of batches)
+      if (b.status === "active")
+        map.set(b.productId, (map.get(b.productId) ?? 0) + b.quantityBaseUnits);
     return map;
   }, [batches]);
   const looseByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const b of batches) if (b.status === 'active') map.set(b.productId, (map.get(b.productId) ?? 0) + Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits));
+    for (const b of batches)
+      if (b.status === "active")
+        map.set(
+          b.productId,
+          (map.get(b.productId) ?? 0) +
+            Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits),
+        );
     return map;
   }, [batches]);
 
   const results = useMemo(
-    () => (query.trim() ? searchProducts(products, query, stockByProduct, 8) : []),
+    () =>
+      query.trim() ? searchProducts(products, query, stockByProduct, 8) : [],
     [products, query, stockByProduct],
   );
   const recentProducts = useMemo(() => {
     const byId = new Map(products.map((p) => [p.id, p]));
-    const recent = (data?.recentIds ?? []).map((id) => byId.get(id)).filter(Boolean) as Product[];
+    const recent = (data?.recentIds ?? [])
+      .map((id) => byId.get(id))
+      .filter(Boolean) as Product[];
     if (recent.length > 0) return recent;
-    return searchProducts(products, '', stockByProduct, 8).filter((p) => (stockByProduct.get(p.id) ?? 0) > 0);
+    return searchProducts(products, "", stockByProduct, 8).filter(
+      (p) => (stockByProduct.get(p.id) ?? 0) > 0,
+    );
   }, [products, data?.recentIds, stockByProduct]);
 
   const discount: DiscountInput | null = useMemo(() => {
     const value = Number(discountText);
     if (!discountText || !Number.isFinite(value) || value <= 0) return null;
-    return discountMode === 'taka' ? { mode: 'taka', amountPaisa: parseTaka(discountText) } : { mode: 'percent', percent: value };
+    return discountMode === "taka"
+      ? { mode: "taka", amountPaisa: parseTaka(discountText) }
+      : { mode: "percent", percent: value };
   }, [discountMode, discountText]);
 
   const preview = useMemo(
-    () => previewCart(products, batches, lines, {
-      discount, roundingMode,
-      bakiName: showBaki ? bakiName : null,
-      prescriptionReference: prescriptionRef || null,
-      allowInsufficientStock: allowInsufficient,
-      allowLooseForSealedUnit: allowLoose,
-      controlledConfirmed: Boolean(prescriptionRef.trim()),
-    }),
-    [products, batches, lines, discount, roundingMode, showBaki, bakiName, prescriptionRef, allowInsufficient, allowLoose],
+    () =>
+      previewCart(products, batches, lines, {
+        discount,
+        roundingMode,
+        bakiName: showBaki ? bakiName : null,
+        prescriptionReference: prescriptionRef || null,
+        allowInsufficientStock: allowInsufficient,
+        allowLooseForSealedUnit: allowLoose,
+        controlledConfirmed: Boolean(prescriptionRef.trim()),
+      }),
+    [
+      products,
+      batches,
+      lines,
+      discount,
+      roundingMode,
+      showBaki,
+      bakiName,
+      prescriptionRef,
+      allowInsufficient,
+      allowLoose,
+    ],
   );
   const plan = preview.ok ? preview.plan : null;
   const gavePaisa = parseTaka(gaveText);
   const totalPaisa = plan?.totalPaisa ?? 0;
   const changePaisa = gavePaisa >= totalPaisa ? gavePaisa - totalPaisa : 0;
   const shortfallPaisa = Math.max(0, totalPaisa - gavePaisa);
-  const canDone = Boolean(plan) && lines.length > 0 && !saving &&
+  const canDone =
+    Boolean(plan) &&
+    lines.length > 0 &&
+    !saving &&
     (shortfallPaisa === 0 || (showBaki && bakiName.trim().length > 0));
 
   function resetCart() {
-    setLines([]); setDiscountText(''); setRoundingMode('exact'); setGaveText('');
-    setBakiName(''); setShowBaki(false); setPrescriptionRef('');
-    setAllowInsufficient(false); setAllowLoose(false);
-    setEditingSaleId(null); setHeldBillId(null);
-    setSaleAttemptId(newId('sale')); setQuery('');
+    setLines([]);
+    setDiscountText("");
+    setRoundingMode("exact");
+    setGaveText("");
+    setBakiName("");
+    setShowBaki(false);
+    setPrescriptionRef("");
+    setAllowInsufficient(false);
+    setAllowLoose(false);
+    setEditingSaleId(null);
+    setHeldBillId(null);
+    setSaleAttemptId(newId("sale"));
+    setQuery("");
     searchRef.current?.focus();
   }
 
   function addProduct(product: Product) {
-    const unit: SaleUnit = product.piecesPerStrip > 1 ? 'piece' : 'base_unit';
+    const unit: SaleUnit = product.piecesPerStrip > 1 ? "piece" : "base_unit";
     setLines((prev) => {
-      const existing = prev.find((l) => l.productId === product.id && l.unit === unit);
-      if (existing) return prev.map((l) => (l === existing ? { ...l, quantity: l.quantity + 1 } : l));
+      const existing = prev.find(
+        (l) => l.productId === product.id && l.unit === unit,
+      );
+      if (existing)
+        return prev.map((l) =>
+          l === existing ? { ...l, quantity: l.quantity + 1 } : l,
+        );
       return [...prev, { productId: product.id, quantity: 1, unit }];
     });
-    setMessage(''); setErrorText('');
+    setMessage("");
+    setErrorText("");
   }
 
   function updateLine(index: number, patch: Partial<CartLine>) {
-    setLines((prev) => prev.map((l, i) => (i === index ? { ...l, ...patch } : l)).filter((l) => l.quantity > 0));
+    setLines((prev) =>
+      prev
+        .map((l, i) => (i === index ? { ...l, ...patch } : l))
+        .filter((l) => l.quantity > 0),
+    );
   }
 
   async function handleDone() {
     if (!canDone || saving) return;
-    setSaving(true); setErrorText('');
+    setSaving(true);
+    setErrorText("");
     try {
       const result = await completeSale({
-        saleId: saleAttemptId, lines, discount, roundingMode,
+        saleId: saleAttemptId,
+        lines,
+        discount,
+        roundingMode,
         customerGavePaisa: gavePaisa,
         bakiName: showBaki ? bakiName : null,
         prescriptionReference: prescriptionRef || null,
         allowInsufficientStock: allowInsufficient,
         allowLooseForSealedUnit: allowLoose,
         controlledConfirmed: Boolean(prescriptionRef.trim()),
-        replaceSaleId: editingSaleId, heldBillId,
+        replaceSaleId: editingSaleId,
+        heldBillId,
       });
       setMessage(
-        `বিক্রি সেভ হয়েছে ✅ মোট ${formatTaka(result.sale.totalPaisa)}` +
-        (result.sale.changePaisa > 0 ? `, ফেরত ${formatTaka(result.sale.changePaisa)}` : '') +
-        (result.sale.bakiPaisa > 0 ? `, বাকি ${formatTaka(result.sale.bakiPaisa)}` : ''),
+        `বিক্রি সেভ হয়েছে মোট ${formatTaka(result.sale.totalPaisa)}` +
+          (result.sale.changePaisa > 0
+            ? `, ফেরত ${formatTaka(result.sale.changePaisa)}`
+            : "") +
+          (result.sale.bakiPaisa > 0
+            ? `, বাকি ${formatTaka(result.sale.bakiPaisa)}`
+            : ""),
       );
       resetCart();
     } catch (e) {
-      setErrorText(e instanceof SaleError || e instanceof Error ? e.message : 'সেভ হয়নি');
-    } finally { setSaving(false); }
+      setErrorText(
+        e instanceof SaleError || e instanceof Error ? e.message : "সেভ হয়নি",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleHold() {
     if (!plan || lines.length === 0) return;
     try {
-      await holdBill({ lines, discount, roundingMode, totalPaisa: plan.totalPaisa });
-      setMessage('বিল হোল্ড করা হয়েছে');
+      await holdBill({
+        lines,
+        discount,
+        roundingMode,
+        totalPaisa: plan.totalPaisa,
+      });
+      setMessage("বিল হোল্ড করা হয়েছে");
       resetCart();
-    } catch (e) { setErrorText(e instanceof Error ? e.message : 'হোল্ড হয়নি'); }
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : "হোল্ড হয়নি");
+    }
   }
 
   function resumeHeld(bill: HeldBillRecord) {
     const parsed = parseHeldBill(bill);
     setLines(parsed.lines);
     setRoundingMode(parsed.roundingMode);
-    if (parsed.discount?.mode === 'taka') { setDiscountMode('taka'); setDiscountText(String(parsed.discount.amountPaisa / 100)); }
-    else if (parsed.discount?.mode === 'percent') { setDiscountMode('percent'); setDiscountText(String(parsed.discount.percent)); }
-    else setDiscountText('');
-    setHeldBillId(bill.id); setEditingSaleId(null);
-    setSaleAttemptId(newId('sale'));
-    setMessage('হোল্ড বিল ফিরিয়ে আনা হয়েছে');
+    if (parsed.discount?.mode === "taka") {
+      setDiscountMode("taka");
+      setDiscountText(String(parsed.discount.amountPaisa / 100));
+    } else if (parsed.discount?.mode === "percent") {
+      setDiscountMode("percent");
+      setDiscountText(String(parsed.discount.percent));
+    } else setDiscountText("");
+    setHeldBillId(bill.id);
+    setEditingSaleId(null);
+    setSaleAttemptId(newId("sale"));
+    setMessage("হোল্ড বিল ফিরিয়ে আনা হয়েছে");
   }
 
   async function handleUndoLast() {
@@ -176,25 +280,34 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
     setSaving(true);
     try {
       await undoSale(last.sale.id);
-      setMessage('শেষ বিক্রি বাতিল হয়েছে, স্টক ও টাকা ফিরেছে');
+      setMessage("শেষ বিক্রি বাতিল হয়েছে, স্টক ও টাকা ফিরেছে");
       if (editingSaleId === last.sale.id) resetCart();
-    } catch (e) { setErrorText(e instanceof Error ? e.message : 'বাতিল হয়নি'); }
-    finally { setSaving(false); }
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : "বাতিল হয়নি");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function handleEditLast() {
     const last = data?.last;
     if (!last) return;
     setLines(cartLinesFromSaleItems(last.items, products));
-    setEditingSaleId(last.sale.id); setHeldBillId(null);
-    setSaleAttemptId(newId('sale')); setGaveText('');
-    setMessage('শেষ বিক্রি এডিট হচ্ছে — Done দিলে পুরনোটা বাতিল হয়ে নতুনটা সেভ হবে');
+    setEditingSaleId(last.sale.id);
+    setHeldBillId(null);
+    setSaleAttemptId(newId("sale"));
+    setGaveText("");
+    setMessage(
+      "শেষ বিক্রি এডিট হচ্ছে — বিক্রি শেষ দিলে পুরনোটা বাতিল হয়ে নতুনটা সেভ হবে",
+    );
   }
 
   // Ctrl+Enter = Done (laptop shortcut). handleDone itself guards
   // canDone/saving, so a stray shortcut can never double-save.
   useEffect(() => {
-    const onDone = () => { void handleDone(); };
+    const onDone = () => {
+      void handleDone();
+    };
     window.addEventListener(SALE_DONE_EVENT, onDone);
     return () => window.removeEventListener(SALE_DONE_EVENT, onDone);
   });
@@ -203,30 +316,57 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="space-y-4">
-      <ScreenHeader title="বিক্রি" subtitle="নগদ বিক্রি • পিস / স্ট্রিপ / বক্স" onBack={onBack} />
-      {message ? <p className="rounded-xl bg-teal-50 p-3 font-bold text-teal-900">{message}</p> : null}
-      {errorText ? <p className="rounded-xl bg-red-50 p-3 font-bold text-red-800">{errorText}</p> : null}
+      <ScreenHeader
+        title="বিক্রি"
+        subtitle="নগদ বিক্রি • পিস / স্ট্রিপ / বক্স"
+        onBack={onBack}
+      />
+      {message ? (
+        <p className="rounded-xl bg-accentsoft p-3 font-bold text-accentdark">
+          {message}
+        </p>
+      ) : null}
+      {errorText ? (
+        <p className="rounded-xl bg-dangerbg p-3 font-bold text-dangerink">
+          {errorText}
+        </p>
+      ) : null}
       {editingSaleId ? (
-        <p className="rounded-xl bg-amber-50 p-3 font-bold text-amber-900">
+        <p className="rounded-xl bg-warnbg p-3 font-bold text-warnink">
           শেষ বিক্রি এডিট মোডে আছে
-          <button type="button" className="ml-3 underline" onClick={resetCart}>এডিট বাতিল</button>
+          <button type="button" className="ml-3 underline" onClick={resetCart}>
+            এডিট বাতিল
+          </button>
         </p>
       ) : null}
 
       <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-        <input data-search-input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+        <Search
+          className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-ink3"
+          aria-hidden="true"
+        />
+        <input
+          data-search-input
+          ref={searchRef}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="ওষুধ খুঁজুন: napa, nepa, seclo, paracetamol…"
-          className="min-h-14 w-full rounded-2xl border-2 border-teal-600 bg-white pr-4 pl-12 text-base font-semibold shadow-xs focus:ring-4 focus:ring-teal-200 focus:outline-none" />
+          className="min-h-14 w-full rounded-2xl border-2 border-accent bg-card pr-4 pl-12 text-lg font-semibold focus:ring-4 focus:ring-accentsoft focus:outline-none"
+        />
       </div>
 
       {!query.trim() && recentProducts.length > 0 ? (
         <div>
-          <p className="mb-2 text-xs font-bold tracking-wide text-slate-500 uppercase">সাম্প্রতিক ওষুধ</p>
+          <p className="mb-2 text-base font-bold text-ink2">সাম্প্রতিক ওষুধ</p>
           <div className="flex flex-wrap gap-2">
             {recentProducts.map((p) => (
-              <button key={p.id} type="button" onClick={() => addProduct(p)}
-                className={`${chipCls} border-teal-200 bg-teal-50 text-teal-900`}>
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => addProduct(p)}
+                className={`${chipCls} border-accent bg-accentsoft text-accentdark`}
+              >
                 {p.brandName} {p.strength}
               </button>
             ))}
@@ -239,44 +379,95 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
           {results.map((p) => {
             const stock = stockByProduct.get(p.id) ?? 0;
             return (
-              <button key={p.id} type="button" onClick={() => addProduct(p)}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left active:bg-teal-50">
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => addProduct(p)}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3 text-left active:bg-accentsoft"
+              >
                 <span>
-                  <span className="font-extrabold">{p.brandName} {p.strength} {p.dosageForm}</span>
-                  {p.isDemo ? <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Demo</span> : null}
-                  {p.isAntibiotic ? <span className="ml-2 rounded bg-red-100 px-2 py-0.5 text-xs font-bold text-red-900">অ্যান্টিবায়োটিক</span> : null}
-                  <span className="block text-sm text-slate-600">{p.genericName} • {p.company}</span>
+                  <span className="font-bold">
+                    {p.brandName} {p.strength} {p.dosageForm}
+                  </span>
+                  {p.isDemo ? (
+                    <span className="ml-2 rounded bg-warnbg px-2 py-0.5 text-base font-bold text-warnink">
+                      ডেমো
+                    </span>
+                  ) : null}
+                  {p.isAntibiotic ? (
+                    <span className="ml-2 rounded bg-dangerbg px-2 py-0.5 text-base font-bold text-dangerink">
+                      অ্যান্টিবায়োটিক
+                    </span>
+                  ) : null}
+                  <span className="block text-base text-ink2">
+                    {p.genericName} • {p.company}
+                  </span>
                 </span>
                 <span className="text-right">
-                  <span className="block font-bold text-teal-700 tabular-nums">
-                    {formatTaka(p.defaultMrpPerStripPaisa ?? p.defaultMrpPerBaseUnitPaisa)}{p.piecesPerStrip > 1 ? '/স্ট্রিপ' : ''}
+                  <span className="block font-bold text-accentdark tabular-nums">
+                    {formatTaka(
+                      p.defaultMrpPerStripPaisa ?? p.defaultMrpPerBaseUnitPaisa,
+                    )}
+                    {p.piecesPerStrip > 1 ? "/স্ট্রিপ" : ""}
                   </span>
-                  <span className={`text-sm font-bold tabular-nums ${stock > 0 ? 'text-slate-600' : 'text-red-700'}`}>
-                    {stock > 0 ? formatStockDisplay(stock, looseByProduct.get(p.id) ?? 0, p.piecesPerStrip, p.baseUnit).label : 'স্টক নাই'}
+                  <span
+                    className={`text-base font-bold tabular-nums ${stock > 0 ? "text-ink2" : "text-dangerink"}`}
+                  >
+                    {stock > 0
+                      ? formatStockDisplay(
+                          stock,
+                          looseByProduct.get(p.id) ?? 0,
+                          p.piecesPerStrip,
+                          p.baseUnit,
+                        ).label
+                      : "স্টক নাই"}
                   </span>
                 </span>
               </button>
             );
           })}
-          {results.length === 0 ? <p className="rounded-2xl bg-white p-5 text-center font-bold">ওষুধ পাওয়া যায়নি</p> : null}
+          {results.length === 0 ? (
+            <p className="rounded-2xl bg-card p-5 text-center font-bold">
+              ওষুধ পাওয়া যায়নি
+            </p>
+          ) : null}
         </div>
       ) : null}
 
       {(data?.held.length ?? 0) > 0 ? (
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
-          <h3 className="font-extrabold text-amber-900">হোল্ড বিল ({data!.held.length})</h3>
+        <section className="rounded-2xl border border-amber-200 bg-warnbg p-3">
+          <h3 className="font-bold text-warnink">
+            হোল্ড বিল ({data!.held.length})
+          </h3>
           <div className="mt-2 space-y-2">
             {data!.held.map((bill) => (
-              <div key={bill.id} className="flex items-center justify-between gap-2 rounded-xl bg-white p-2">
-                <span className="text-sm font-bold tabular-nums">
+              <div
+                key={bill.id}
+                className="flex items-center justify-between gap-2 rounded-xl bg-card p-2"
+              >
+                <span className="text-base font-bold tabular-nums">
                   {bill.itemCount} আইটেম • {formatTaka(bill.totalPaisa)}
-                  {new Date(bill.createdAt).toDateString() !== new Date().toDateString()
-                    ? <span className="ml-2 text-red-700">আগের দিনের বিল</span> : null}
+                  {new Date(bill.createdAt).toDateString() !==
+                  new Date().toDateString() ? (
+                    <span className="ml-2 text-dangerink">আগের দিনের বিল</span>
+                  ) : null}
                 </span>
                 <span className="flex gap-2">
-                  <button type="button" onClick={() => resumeHeld(bill)} className={`${chipCls} border-teal-700 bg-teal-700 text-white`}>ফিরিয়ে আনুন</button>
-                  <button type="button" aria-label="হোল্ড বিল মুছুন" onClick={() => void deleteHeldBill(bill.id)}
-                    className={`${chipCls} border-slate-300 bg-white text-red-700`}><Trash2 className="h-4 w-4" /></button>
+                  <button
+                    type="button"
+                    onClick={() => resumeHeld(bill)}
+                    className={`${chipCls} border-accent bg-accent text-white`}
+                  >
+                    ফিরিয়ে আনুন
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="হোল্ড বিল মুছুন"
+                    onClick={() => void deleteHeldBill(bill.id)}
+                    className={`${chipCls} border-line bg-card text-dangerink`}
+                  >
+                    <Trash2 className="h-6 w-6" />
+                  </button>
                 </span>
               </div>
             ))}
@@ -285,71 +476,157 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-7">
-          <h3 className="text-lg font-extrabold">কার্ট</h3>
+        <section className="space-y-3 rounded-2xl border border-line bg-card p-4 lg:col-span-7">
+          <h3 className="text-lg font-bold">কার্ট</h3>
           {lines.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 p-4 text-center font-semibold text-slate-600">ওষুধ খুঁজে ট্যাপ করুন, তারপর পরিমাণ বেছে নিন</p>
+            <p className="rounded-xl bg-raised p-4 text-center font-semibold text-ink2">
+              ওষুধ খুঁজে ট্যাপ করুন, তারপর পরিমাণ বেছে নিন
+            </p>
           ) : null}
           {lines.map((line, index) => {
             const p = productById.get(line.productId);
             if (!p) return null;
             const stock = stockByProduct.get(p.id) ?? 0;
-            const quick: { label: string; quantity: number; unit: SaleUnit }[] = p.piecesPerStrip > 1
-              ? [
-                  { label: '১ পিস', quantity: 1, unit: 'piece' },
-                  { label: '২ পিস', quantity: 2, unit: 'piece' },
-                  { label: '৩ পিস', quantity: 3, unit: 'piece' },
-                  { label: '৫ পিস', quantity: 5, unit: 'piece' },
-                  { label: '১ স্ট্রিপ', quantity: 1, unit: 'strip' },
-                ]
-              : [1, 2, 3, 5].map((q) => ({ label: `${q}`, quantity: q, unit: 'base_unit' as SaleUnit }));
+            const quick: { label: string; quantity: number; unit: SaleUnit }[] =
+              p.piecesPerStrip > 1
+                ? [
+                    { label: "১ পিস", quantity: 1, unit: "piece" },
+                    { label: "২ পিস", quantity: 2, unit: "piece" },
+                    { label: "৩ পিস", quantity: 3, unit: "piece" },
+                    { label: "৫ পিস", quantity: 5, unit: "piece" },
+                    { label: "১ স্ট্রিপ", quantity: 1, unit: "strip" },
+                  ]
+                : [1, 2, 3, 5].map((q) => ({
+                    label: `${q}`,
+                    quantity: q,
+                    unit: "base_unit" as SaleUnit,
+                  }));
             return (
-              <div key={`${line.productId}-${line.unit}-${index}`} className="space-y-2 rounded-xl border border-slate-200 p-3">
+              <div
+                key={`${line.productId}-${line.unit}-${index}`}
+                className="space-y-2 rounded-xl border border-line p-3"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-extrabold">{p.brandName} {p.strength} {p.dosageForm}
-                      {p.isAntibiotic ? <span className="ml-2 rounded bg-red-100 px-2 py-0.5 text-xs font-bold text-red-900">অ্যান্টিবায়োটিক</span> : null}
-                      {p.isPrescriptionOnly ? <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">প্রেসক্রিপশন লাগবে</span> : null}
+                    <p className="font-bold">
+                      {p.brandName} {p.strength} {p.dosageForm}
+                      {p.isAntibiotic ? (
+                        <span className="ml-2 rounded bg-dangerbg px-2 py-0.5 text-base font-bold text-dangerink">
+                          অ্যান্টিবায়োটিক
+                        </span>
+                      ) : null}
+                      {p.isPrescriptionOnly ? (
+                        <span className="ml-2 rounded bg-warnbg px-2 py-0.5 text-base font-bold text-warnink">
+                          প্রেসক্রিপশন লাগবে
+                        </span>
+                      ) : null}
                     </p>
-                    <p className="text-sm text-slate-600 tabular-nums">
-                      স্টক: {formatStockDisplay(stock, looseByProduct.get(p.id) ?? 0, p.piecesPerStrip, p.baseUnit).label}
+                    <p className="text-base text-ink2 tabular-nums">
+                      স্টক:{" "}
+                      {
+                        formatStockDisplay(
+                          stock,
+                          looseByProduct.get(p.id) ?? 0,
+                          p.piecesPerStrip,
+                          p.baseUnit,
+                        ).label
+                      }
                     </p>
                   </div>
-                  <button type="button" aria-label="লাইন মুছুন" onClick={() => updateLine(index, { quantity: 0 })}
-                    className="rounded-lg border border-slate-300 p-2 text-red-700"><Trash2 className="h-4 w-4" /></button>
+                  <button
+                    type="button"
+                    aria-label="লাইন মুছুন"
+                    onClick={() => updateLine(index, { quantity: 0 })}
+                    className="grid min-h-12 min-w-12 place-items-center rounded-lg border-2 border-line text-dangerink"
+                  >
+                    <Trash2 className="h-6 w-6" />
+                  </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {quick.map((btn) => (
-                    <button key={btn.label} type="button"
-                      onClick={() => updateLine(index, { quantity: btn.quantity, unit: btn.unit })}
-                      className={`${chipCls} ${line.quantity === btn.quantity && line.unit === btn.unit
-                        ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 bg-white text-slate-800'}`}>
+                    <button
+                      key={btn.label}
+                      type="button"
+                      onClick={() =>
+                        updateLine(index, {
+                          quantity: btn.quantity,
+                          unit: btn.unit,
+                        })
+                      }
+                      className={`${chipCls} ${
+                        line.quantity === btn.quantity && line.unit === btn.unit
+                          ? "border-accent bg-accent text-white"
+                          : "border-line bg-card text-ink"
+                      }`}
+                    >
                       {btn.label}
                     </button>
                   ))}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div className="flex items-center gap-1">
-                    <button type="button" aria-label="কমান" className={`${chipCls} border-slate-300 bg-white px-3`}
-                      onClick={() => updateLine(index, { quantity: line.quantity - 1 })}>−</button>
-                    <input type="number" min={1} value={line.quantity} aria-label="পরিমাণ"
-                      onChange={(e) => updateLine(index, { quantity: Math.max(1, Number(e.target.value) || 1) })}
-                      className="min-h-11 w-full rounded-xl border border-slate-300 px-2 text-center font-bold tabular-nums" />
-                    <button type="button" aria-label="বাড়ান" className={`${chipCls} border-slate-300 bg-white px-3`}
-                      onClick={() => updateLine(index, { quantity: line.quantity + 1 })}>+</button>
+                    <button
+                      type="button"
+                      aria-label="কমান"
+                      className={`${chipCls} border-line bg-card px-3`}
+                      onClick={() =>
+                        updateLine(index, { quantity: line.quantity - 1 })
+                      }
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      value={line.quantity}
+                      aria-label="পরিমাণ"
+                      onChange={(e) =>
+                        updateLine(index, {
+                          quantity: Math.max(1, Number(e.target.value) || 1),
+                        })
+                      }
+                      className="min-h-14 w-full rounded-xl border-2 border-line px-2 text-center text-xl font-bold tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      aria-label="বাড়ান"
+                      className={`${chipCls} border-line bg-card px-3`}
+                      onClick={() =>
+                        updateLine(index, { quantity: line.quantity + 1 })
+                      }
+                    >
+                      +
+                    </button>
                   </div>
-                  <select value={line.unit} aria-label="একক"
-                    onChange={(e) => updateLine(index, { unit: e.target.value as SaleUnit })}
-                    className="min-h-11 rounded-xl border border-slate-300 bg-white px-2 font-bold">
-                    {p.piecesPerStrip > 1 ? (<>
-                      <option value="piece">পিস</option>
-                      <option value="strip">স্ট্রিপ</option>
-                      <option value="box">বক্স</option>
-                    </>) : <option value="base_unit">{p.baseUnit}</option>}
+                  <select
+                    value={line.unit}
+                    aria-label="একক"
+                    onChange={(e) =>
+                      updateLine(index, { unit: e.target.value as SaleUnit })
+                    }
+                    className="min-h-12 rounded-xl border border-line bg-card px-2 font-bold"
+                  >
+                    {p.piecesPerStrip > 1 ? (
+                      <>
+                        <option value="piece">পিস</option>
+                        <option value="strip">স্ট্রিপ</option>
+                        <option value="box">বক্স</option>
+                      </>
+                    ) : (
+                      <option value="base_unit">{p.baseUnit}</option>
+                    )}
                   </select>
-                  <p className="flex items-center justify-end font-extrabold text-teal-700 tabular-nums">
-                    {plan ? formatTaka(plan.items.filter((i) => i.productId === p.id && i.soldAs === line.unit)
-                      .reduce((s, i) => s + i.lineTotalPaisa, 0)) : '—'}
+                  <p className="flex items-center justify-end font-bold text-accentdark tabular-nums">
+                    {plan
+                      ? formatTaka(
+                          plan.items
+                            .filter(
+                              (i) =>
+                                i.productId === p.id && i.soldAs === line.unit,
+                            )
+                            .reduce((s, i) => s + i.lineTotalPaisa, 0),
+                        )
+                      : "—"}
                   </p>
                 </div>
               </div>
@@ -357,85 +634,156 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
           })}
 
           {!preview.ok && lines.length > 0 ? (
-            <div className="rounded-xl bg-amber-50 p-3 font-bold text-amber-900">
+            <div className="rounded-xl bg-warnbg p-3 font-bold text-warnink">
               <p>{preview.messageBangla}</p>
-              {preview.reason === 'INSUFFICIENT_STOCK' || preview.reason === 'NO_STOCK' ? (
-                <button type="button" onClick={() => setAllowInsufficient(true)}
-                  className={`${chipCls} mt-2 border-amber-700 bg-amber-700 text-white`}>তবুও বিক্রি</button>
+              {preview.reason === "INSUFFICIENT_STOCK" ||
+              preview.reason === "NO_STOCK" ? (
+                <button
+                  type="button"
+                  onClick={() => setAllowInsufficient(true)}
+                  className={`${chipCls} mt-2 border-warnink bg-warnink text-white`}
+                >
+                  তবুও বিক্রি
+                </button>
               ) : null}
-              {preview.reason === 'CONFIRM_LOOSE_FOR_STRIP' ? (
-                <button type="button" onClick={() => setAllowLoose(true)}
-                  className={`${chipCls} mt-2 border-amber-700 bg-amber-700 text-white`}>খোলা পিস দিয়ে বিক্রি</button>
+              {preview.reason === "CONFIRM_LOOSE_FOR_STRIP" ? (
+                <button
+                  type="button"
+                  onClick={() => setAllowLoose(true)}
+                  className={`${chipCls} mt-2 border-warnink bg-warnink text-white`}
+                >
+                  খোলা পিস দিয়ে বিক্রি
+                </button>
               ) : null}
             </div>
           ) : null}
 
           {plan && (plan.hasAntibiotic || plan.hasPrescriptionOnly) ? (
-            <div className="space-y-2 rounded-xl bg-red-50 p-3">
-              <p className="font-bold text-red-900">অ্যান্টিবায়োটিক / প্রেসক্রিপশন লাগবে — রেজিস্টারে এন্ট্রি হবে</p>
-              <input value={prescriptionRef} onChange={(e) => setPrescriptionRef(e.target.value)}
-                placeholder="প্রেসক্রিপশন রেফারেন্স (ঐচ্ছিক)" className={inputCls} />
+            <div className="space-y-2 rounded-xl bg-dangerbg p-3">
+              <p className="font-bold text-dangerink">
+                অ্যান্টিবায়োটিক / প্রেসক্রিপশন লাগবে — রেজিস্টারে এন্ট্রি হবে
+              </p>
+              <input
+                value={prescriptionRef}
+                onChange={(e) => setPrescriptionRef(e.target.value)}
+                placeholder="প্রেসক্রিপশন রেফারেন্স (ঐচ্ছিক)"
+                className={inputCls}
+              />
             </div>
           ) : null}
 
           {data?.last ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3">
-              <span className="text-sm font-bold tabular-nums">
-                শেষ বিক্রি: {formatTaka(data.last.sale.totalPaisa)} ({data.last.items.length} লাইন)
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-raised p-3">
+              <span className="text-base font-bold tabular-nums">
+                শেষ বিক্রি: {formatTaka(data.last.sale.totalPaisa)} (
+                {data.last.items.length} লাইন)
               </span>
-              <button type="button" onClick={handleEditLast} disabled={saving}
-                className={`${chipCls} border-slate-300 bg-white`}>শেষ বিক্রি এডিট</button>
-              <button type="button" onClick={() => void handleUndoLast()} disabled={saving}
-                className={`${chipCls} flex items-center gap-1 border-slate-300 bg-white text-red-700`}>
+              <button
+                type="button"
+                onClick={handleEditLast}
+                disabled={saving}
+                className={`${chipCls} border-line bg-card`}
+              >
+                শেষ বিক্রি এডিট
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleUndoLast()}
+                disabled={saving}
+                className={`${chipCls} flex items-center gap-1 border-line bg-card text-dangerink`}
+              >
                 <RotateCcw className="h-4 w-4" /> শেষ বিক্রি বাতিল
               </button>
-              <button type="button" onClick={() => window.print()}
-                className={`${chipCls} flex items-center gap-1 border-slate-300 bg-white`}>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className={`${chipCls} flex items-center gap-1 border-line bg-card`}
+              >
                 <Printer className="h-4 w-4" /> রসিদ প্রিন্ট
               </button>
             </div>
           ) : null}
 
           {(data?.register.length ?? 0) > 0 ? (
-            <div className="rounded-xl bg-slate-50 p-3 text-sm">
-              <p className="font-extrabold">অ্যান্টিবায়োটিক রেজিস্টার (সাম্প্রতিক)</p>
+            <div className="rounded-xl bg-raised p-3 text-base">
+              <p className="font-bold">অ্যান্টিবায়োটিক রেজিস্টার (সাম্প্রতিক)</p>
               {data!.register.map((entry) => (
-                <p key={entry.id} className="mt-1 tabular-nums text-slate-700">
-                  {entry.businessDate} • {entry.productNameSnapshot} • {entry.quantityBaseUnits} পিস • {formatTaka(entry.totalPaisa)}
-                  {entry.prescriptionReference ? ` • Rx: ${entry.prescriptionReference}` : ''}
+                <p key={entry.id} className="mt-1 tabular-nums text-ink2">
+                  {entry.businessDate} • {entry.productNameSnapshot} •{" "}
+                  {entry.quantityBaseUnits} পিস • {formatTaka(entry.totalPaisa)}
+                  {entry.prescriptionReference
+                    ? ` • Rx: ${entry.prescriptionReference}`
+                    : ""}
                 </p>
               ))}
             </div>
           ) : null}
         </section>
 
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-5">
-          <h3 className="text-lg font-extrabold">নগদ হিসাব</h3>
-          <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
-            <div className="flex justify-between"><span className="text-slate-600">মোট দাম</span>
-              <span className="font-bold tabular-nums">{formatTaka(plan?.subtotalPaisa ?? 0)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-600">ছাড়</span>
-              <span className="font-bold tabular-nums">−{formatTaka(plan?.discountPaisa ?? 0)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-600">রাউন্ডিং সমন্বয়</span>
-              <span className="font-bold tabular-nums">{(plan?.roundingAdjustmentPaisa ?? 0) >= 0 ? '+' : ''}{formatTaka(plan?.roundingAdjustmentPaisa ?? 0)}</span></div>
-            <div className="flex justify-between border-t border-slate-200 pt-2 text-xl font-extrabold">
-              <span>চূড়ান্ত বিল</span><span className="text-teal-700 tabular-nums">{formatTaka(totalPaisa)}</span>
+        <section className="space-y-4 rounded-2xl border border-line bg-card p-4 lg:col-span-5">
+          <h3 className="text-lg font-bold">নগদ হিসাব</h3>
+          <div className="space-y-2 rounded-xl bg-raised p-3 text-base">
+            <div className="flex justify-between">
+              <span className="text-ink2">মোট দাম</span>
+              <span className="font-bold tabular-nums">
+                {formatTaka(plan?.subtotalPaisa ?? 0)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-ink2">ছাড়</span>
+              <span className="font-bold tabular-nums">
+                −{formatTaka(plan?.discountPaisa ?? 0)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-ink2">রাউন্ডিং সমন্বয়</span>
+              <span className="font-bold tabular-nums">
+                {(plan?.roundingAdjustmentPaisa ?? 0) >= 0 ? "+" : ""}
+                {formatTaka(plan?.roundingAdjustmentPaisa ?? 0)}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between border-t-2 border-line pt-3 text-xl font-bold">
+              <span>চূড়ান্ত বিল</span>
+              <span className="text-4xl font-bold text-ink tabular-nums">
+                {formatTaka(totalPaisa)}
+              </span>
             </div>
           </div>
-          {plan?.highDiscountWarning ? <p className="font-bold text-amber-800">ছাড় ২০% এর বেশি</p> : null}
-          {plan?.stockMismatch ? <p className="font-bold text-amber-800">স্টক মিলছে না — পরে ঠিক করতে হবে</p> : null}
+          {plan?.highDiscountWarning ? (
+            <p className="font-bold text-warnink">ছাড় ২০% এর বেশি</p>
+          ) : null}
+          {plan?.stockMismatch ? (
+            <p className="font-bold text-warnink">
+              স্টক মিলছে না — পরে ঠিক করতে হবে
+            </p>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-2">
-            <label className="block text-sm font-bold text-slate-700">ছাড়
-              <input value={discountText} onChange={(e) => setDiscountText(e.target.value)}
-                inputMode="decimal" placeholder="0" className={inputCls} />
+            <label className="block text-base font-bold text-ink2">
+              ছাড়
+              <input
+                value={discountText}
+                onChange={(e) => setDiscountText(e.target.value)}
+                inputMode="decimal"
+                placeholder="0"
+                className={inputCls}
+              />
             </label>
             <div>
-              <span className="text-sm font-bold text-slate-700">ছাড়ের ধরন</span>
+              <span className="text-base font-bold text-ink2">ছাড়ের ধরন</span>
               <div className="flex gap-2">
-                {([['taka', 'টাকা'], ['percent', '%']] as const).map(([mode, label]) => (
-                  <button key={mode} type="button" onClick={() => setDiscountMode(mode)}
-                    className={`${chipCls} flex-1 ${discountMode === mode ? 'border-teal-700 bg-teal-50 text-teal-800' : 'border-slate-300 bg-white'}`}>
+                {(
+                  [
+                    ["taka", "টাকা"],
+                    ["percent", "%"],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setDiscountMode(mode)}
+                    className={`${chipCls} flex-1 ${discountMode === mode ? "border-accent bg-accentsoft text-accentdark" : "border-line bg-card"}`}
+                  >
                     {label}
                   </button>
                 ))}
@@ -444,63 +792,114 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
           </div>
 
           <div>
-            <p className="mb-1.5 text-sm font-bold text-slate-700">রাউন্ডিং</p>
+            <p className="mb-1.5 text-base font-bold text-ink2">রাউন্ডিং</p>
             <div className="grid grid-cols-3 gap-2">
-              {([['exact', 'সঠিক'], ['round_down', 'কম টাকা'], ['round_up', 'বেশি টাকা']] as const).map(([mode, label]) => (
-                <button key={mode} type="button" onClick={() => setRoundingMode(mode)}
-                  className={`${chipCls} ${roundingMode === mode ? 'border-teal-700 bg-teal-50 text-teal-800' : 'border-slate-300 bg-white'}`}>
+              {(
+                [
+                  ["exact", "সঠিক"],
+                  ["round_down", "কম টাকা"],
+                  ["round_up", "বেশি টাকা"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setRoundingMode(mode)}
+                  className={`${chipCls} ${roundingMode === mode ? "border-accent bg-accentsoft text-accentdark" : "border-line bg-card"}`}
+                >
                   {label}
                 </button>
               ))}
             </div>
           </div>
 
-          <label className="block text-sm font-bold text-slate-700">ক্রেতা দিলেন (টাকা)
-            <input value={gaveText} onChange={(e) => setGaveText(e.target.value)}
-              inputMode="decimal" placeholder="0" className={`${inputCls} text-lg`} />
+          <label className="block text-base font-bold text-ink2">
+            ক্রেতা দিলেন (টাকা)
+            <input
+              value={gaveText}
+              onChange={(e) => setGaveText(e.target.value)}
+              inputMode="decimal"
+              placeholder="0"
+              className={`${inputCls} text-lg`}
+            />
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setGaveText(String(totalPaisa / 100))}
-              className={`${chipCls} border-teal-200 bg-teal-50 text-teal-900`}>ঠিক টাকা</button>
+            <button
+              type="button"
+              onClick={() => setGaveText(String(totalPaisa / 100))}
+              className={`${chipCls} border-accent bg-accentsoft text-accentdark`}
+            >
+              ঠিক টাকা
+            </button>
             {[10, 20, 50, 100, 500].map((note) => (
-              <button key={note} type="button" onClick={() => setGaveText(String(note))}
-                className={`${chipCls} border-slate-300 bg-white tabular-nums`}>৳{note}</button>
+              <button
+                key={note}
+                type="button"
+                onClick={() => setGaveText(String(note))}
+                className={`${chipCls} border-line bg-card tabular-nums`}
+              >
+                ৳{note}
+              </button>
             ))}
           </div>
 
-          <div className={`rounded-xl p-3 ${shortfallPaisa > 0 && lines.length > 0 ? 'bg-red-50' : 'bg-emerald-50'}`}>
+          <div
+            className={`rounded-xl p-3 ${shortfallPaisa > 0 && lines.length > 0 ? "bg-dangerbg" : "bg-accentsoft"}`}
+          >
             {shortfallPaisa > 0 && lines.length > 0 ? (
-              <p className="font-extrabold text-red-800 tabular-nums">আরো টাকা লাগবে {formatTaka(shortfallPaisa)}</p>
+              <p className="text-2xl font-bold text-dangerink tabular-nums">
+                আরো টাকা লাগবে {formatTaka(shortfallPaisa)}
+              </p>
             ) : (
               <div className="flex items-center justify-between">
-                <span className="font-bold text-emerald-900">ফেরত দেবেন</span>
-                <span className="text-2xl font-extrabold text-emerald-800 tabular-nums">{formatTaka(changePaisa)}</span>
+                <span className="text-xl font-bold text-accentdark">
+                  ফেরত দেবেন
+                </span>
+                <span className="text-4xl font-bold text-accentdark tabular-nums">
+                  {formatTaka(changePaisa)}
+                </span>
               </div>
             )}
           </div>
 
           {shortfallPaisa > 0 ? (
             <div className="space-y-2">
-              <label className="flex min-h-11 items-center gap-2 font-bold">
-                <input type="checkbox" className="h-5 w-5" checked={showBaki}
-                  onChange={(e) => setShowBaki(e.target.checked)} />
+              <label className="flex min-h-12 items-center gap-2 font-bold">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={showBaki}
+                  onChange={(e) => setShowBaki(e.target.checked)}
+                />
                 বাকি নোট (কদাচিৎ)
               </label>
               {showBaki ? (
-                <input value={bakiName} onChange={(e) => setBakiName(e.target.value)}
-                  placeholder="বাকির নাম লিখুন" className={inputCls} />
+                <input
+                  value={bakiName}
+                  onChange={(e) => setBakiName(e.target.value)}
+                  placeholder="বাকির নাম লিখুন"
+                  className={inputCls}
+                />
               ) : null}
             </div>
           ) : null}
 
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => void handleHold()} disabled={!plan || lines.length === 0 || saving}
-              className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-amber-600 bg-white font-extrabold text-amber-800 disabled:opacity-40">
+            <button
+              type="button"
+              onClick={() => void handleHold()}
+              disabled={!plan || lines.length === 0 || saving}
+              className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-warnink bg-card font-bold text-warnink disabled:opacity-40"
+            >
               <PauseCircle className="h-5 w-5" /> হোল্ড
             </button>
-            <button type="button" onClick={() => void handleDone()} disabled={!canDone}
-              className="min-h-14 rounded-2xl bg-teal-700 text-lg font-extrabold text-white disabled:opacity-40">
-              {saving ? 'সেভ হচ্ছে…' : 'Done ✓'}
+            <button
+              type="button"
+              onClick={() => void handleDone()}
+              disabled={!canDone}
+              className="min-h-16 rounded-2xl bg-accent text-2xl font-bold text-white transition-colors hover:bg-accentdark active:scale-[0.99] disabled:opacity-40"
+            >
+              {saving ? "সেভ হচ্ছে…" : "বিক্রি শেষ"}
             </button>
           </div>
         </section>
