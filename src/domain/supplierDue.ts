@@ -20,6 +20,7 @@ export interface PurchaseLineCostResult {
   /** Effective cost per strip in paisa (for strip items), rounded to nearest paisa. */
   effectiveCostPerStripPaisa: number | null;
   isFreeSample: boolean;
+  totalCostPaisa: number;
 }
 
 /**
@@ -70,6 +71,7 @@ export function calculatePurchaseLineCost(
     costPerBaseUnitPaisa,
     effectiveCostPerStripPaisa,
     isFreeSample,
+    totalCostPaisa: input.lineTotalCostPaisa,
   };
 }
 

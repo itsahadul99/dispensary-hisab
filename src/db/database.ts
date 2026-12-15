@@ -1,0 +1,83 @@
+import Dexie, { type EntityTable } from 'dexie';
+import type { Batch, CashLedgerEvent, Product } from '../domain/types';
+
+export interface SupplierRecord {
+  id: string; name: string; phone: string | null; company: string | null;
+  openingDuePaisa: number; isDemo?: boolean; createdAt: string; updatedAt: string;
+}
+export interface StockMovementRecord {
+  id: string; productId: string; batchId: string | null; movementType: string;
+  quantityChangeBaseUnits: number; looseQuantityChange: number;
+  referenceType: string; referenceId: string | null; reason: string | null;
+  deviceId: string; createdAt: string; isDemo?: boolean;
+}
+export interface SaleRecord {
+  id: string; businessDate: string; subtotalPaisa: number; discountPaisa: number;
+  roundingAdjustmentPaisa: number; totalPaisa: number; cashReceivedPaisa: number;
+  changePaisa: number; bakiPaisa: number; bakiName: string | null;
+  prescriptionReference: string | null; status: 'completed' | 'cancelled' | 'held';
+  stockMismatch: boolean; deviceId: string; createdAt: string; updatedAt: string;
+}
+export interface SaleItemRecord {
+  id: string; saleId: string; productId: string; batchId: string | null;
+  productNameSnapshot: string; quantityBaseUnits: number; soldAs: string;
+  unitPricePaisa: number; lineTotalPaisa: number; costTotalPaisa: number | null;
+}
+export interface PurchaseRecord {
+  id: string; sourceType: 'sr_delivery' | 'self_purchase'; supplierId: string | null;
+  invoiceNumber: string | null; memoPhotoDataUrl: string | null;
+  totalBillPaisa: number; cashPaidPaisa: number; duePaisa: number;
+  transportExpensePaisa: number; status: 'completed' | 'pending_entry' | 'cancelled';
+  businessDate: string; deviceId: string; createdAt: string; updatedAt: string;
+}
+export interface PurchaseItemRecord {
+  id: string; purchaseId: string; productId: string; batchId: string | null;
+  quantityBaseUnits: number; freeQuantityBaseUnits: number; lineTotalCostPaisa: number;
+  expiryYearMonth: string; batchNumber: string | null;
+}
+export interface MetaRecord { key: string; value: string; updatedAt: string; }
+
+export class DispensaryDb extends Dexie {
+  products!: EntityTable<Product, 'id'>;
+  batches!: EntityTable<Batch, 'id'>;
+  stockMovements!: EntityTable<StockMovementRecord, 'id'>;
+  sales!: EntityTable<SaleRecord, 'id'>;
+  saleItems!: EntityTable<SaleItemRecord, 'id'>;
+  purchases!: EntityTable<PurchaseRecord, 'id'>;
+  purchaseItems!: EntityTable<PurchaseItemRecord, 'id'>;
+  suppliers!: EntityTable<SupplierRecord, 'id'>;
+  cashLedger!: EntityTable<CashLedgerEvent, 'id'>;
+  meta!: EntityTable<MetaRecord, 'key'>;
+
+  constructor(name = 'dispensary-hisab') {
+    super(name);
+    this.version(1).stores({
+      products: 'id, brandName, genericName, company, isActive, isDemo',
+      batches: 'id, productId, supplierId, expiryYearMonth, status, isDemo',
+      stockMovements: 'id, productId, batchId, movementType, referenceId, createdAt',
+      sales: 'id, businessDate, status, createdAt',
+      saleItems: 'id, saleId, productId, batchId',
+      purchases: 'id, supplierId, sourceType, status, businessDate, createdAt',
+      purchaseItems: 'id, purchaseId, productId, batchId',
+      suppliers: 'id, name, isDemo',
+      cashLedger: 'id, type, businessDate, referenceId, createdAt',
+      meta: 'key',
+    });
+  }
+}
+
+export const db = new DispensaryDb();
+
+export function newId(prefix = 'id'): string {
+  const c = globalThis.crypto;
+  if (c && 'randomUUID' in c) return `${prefix}-${c.randomUUID()}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export async function getDeviceId(database: DispensaryDb = db): Promise<string> {
+  const existing = await database.meta.get('deviceId');
+  if (existing) return existing.value;
+  const id = newId('device');
+  await database.meta.put({ key: 'deviceId', value: id, updatedAt: new Date().toISOString() });
+  return id;
+}

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { ensureSeedData } from '../db/seed';
 import type { AppScreen } from '../domain/types';
 import { CashShellView } from '../features/cash/CashShellView';
 import { HomeView } from '../features/home/HomeView';
@@ -12,6 +13,7 @@ import { AppShell } from './AppShell';
 
 export function App() {
   const [activeScreen, setActiveScreen] = useState<AppScreen>('home');
+  useEffect(() => { void ensureSeedData(); }, []);
 
   const goHome = () => setActiveScreen('home');
 
