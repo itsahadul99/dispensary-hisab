@@ -1,43 +1,44 @@
-import type { ReactNode } from 'react';
-import { Wifi, WifiOff } from 'lucide-react';
-import type { ExpirySeverity } from '../domain/types';
+import type { ReactNode } from "react";
+import { Wifi, WifiOff } from "lucide-react";
+import type { ExpirySeverity } from "../domain/types";
 
 export function OfflineSyncBadge({ isOnline }: { isOnline: boolean }) {
   if (isOnline) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
-        <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 rounded-lg bg-accentsoft px-3 py-1.5 text-base font-semibold text-accentdark">
+        <Wifi className="h-5 w-5" aria-hidden="true" />
         সব সেভ আছে
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-300">
-      <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+    <span className="inline-flex items-center gap-1.5 rounded-lg bg-warnbg px-3 py-1.5 text-base font-semibold text-warnink">
+      <WifiOff className="h-5 w-5" aria-hidden="true" />
       ইন্টারনেট পেলে সেভ হবে
     </span>
   );
 }
 
-const EXPIRY_STYLES: Record<ExpirySeverity, { badge: string; label: string }> = {
-  safe: {
-    badge: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-    label: 'নিরাপদ',
-  },
-  warning_90: {
-    badge: 'bg-amber-50 text-amber-900 ring-amber-300',
-    label: 'মেয়াদ কাছে',
-  },
-  critical_30: {
-    badge: 'bg-rose-50 text-rose-800 ring-rose-300',
-    label: 'মেয়াদ শেষ হবে',
-  },
-  expired: {
-    badge: 'bg-red-100 text-red-900 ring-red-400',
-    label: 'মেয়াদ শেষ',
-  },
-};
+const EXPIRY_STYLES: Record<ExpirySeverity, { badge: string; label: string }> =
+  {
+    safe: {
+      badge: "bg-accentsoft text-accentdark",
+      label: "নিরাপদ",
+    },
+    warning_90: {
+      badge: "bg-warnbg text-warnink",
+      label: "মেয়াদ কাছে",
+    },
+    critical_30: {
+      badge: "bg-dangerbg text-dangerink",
+      label: "মেয়াদ শেষ হবে",
+    },
+    expired: {
+      badge: "bg-dangerbg text-dangerink",
+      label: "মেয়াদ শেষ",
+    },
+  };
 
 export function ExpiryBadge({
   severity,
@@ -49,7 +50,7 @@ export function ExpiryBadge({
   const style = EXPIRY_STYLES[severity];
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${style.badge}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-base font-semibold ${style.badge}`}
     >
       <span>{style.label}</span>
       {expiryYearMonth ? (
@@ -67,9 +68,9 @@ export function PhaseBanner({
   description: string;
 }) {
   return (
-    <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-sm text-teal-950">
+    <div className="rounded-2xl border border-line bg-card p-4 text-base text-ink">
       <p className="font-semibold">{title}</p>
-      <p className="mt-1 text-teal-800">{description}</p>
+      <p className="mt-1 text-ink2">{description}</p>
     </div>
   );
 }
@@ -92,22 +93,18 @@ export function ScreenHeader({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-800 shadow-xs transition hover:bg-slate-100 active:scale-[0.99]"
+            className="inline-flex min-h-14 items-center gap-1.5 rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold text-ink transition-colors hover:bg-raised active:scale-[0.99]"
           >
             <span>←</span>
             <span>পিছনে</span>
-            <kbd className="ml-1 hidden rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500 lg:inline">
+            <kbd className="ml-1 hidden rounded bg-raised px-1.5 py-0.5 text-[13px] font-medium text-ink3 lg:inline">
               Esc
             </kbd>
           </button>
         ) : null}
         <div>
-          <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
-            {title}
-          </h2>
-          {subtitle ? (
-            <p className="text-sm text-slate-600">{subtitle}</p>
-          ) : null}
+          <h2 className="text-2xl font-bold text-ink sm:text-3xl">{title}</h2>
+          {subtitle ? <p className="text-base text-ink2">{subtitle}</p> : null}
         </div>
       </div>
       {rightSlot}

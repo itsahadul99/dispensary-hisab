@@ -35,7 +35,7 @@ Demo prices are examples only, not real MRP. Delete demo data from Settings befo
 
 - Phase 5: stock/expiry/cash day-close — stock filters (all / low-stock / near-expiry 90d / expired / quarantine) with sealed+loose batch list, expired quarantine + destroyed record + unknown-expiry fix, near-expiry 30/60/90 value report, cash ledger view with quick expense buttons, owner cash in/out, opening cash, day-close with BDT note counting (or typed counted cash), difference reason, closing cash becomes next day opening, closed-day report history. Hash routing (`#/sale`, `#/stock`, …) so refresh/reopen/back-forward keep the same screen on static hosting and Android WebView.
 
-- Phase 6: laptop polish + Android packaging — keyboard shortcuts (F1–F8 screens, Ctrl+1–8, Ctrl+K search focus, Ctrl+Enter sale Done, Esc home / leave field, Ctrl+P last receipt), wider laptop layout, printable 80mm sale receipt (optional, from last sale), PWA install for laptop (manifest + service-worker offline shell; shop data stays in IndexedDB), Capacitor Android setup (`capacitor.config.ts`, deps, scripts), and backup export/import in Settings (full JSON backup with restore preview + pre-restore snapshot, CSV export for stock/sales/purchases/supplier due). Note: some screens' UI friendliness polish is intentionally deferred to a later pass.
+- Phase 6: laptop polish + Android packaging — keyboard shortcuts (F1–F8 screens, Ctrl+1–8, Ctrl+K search focus, Ctrl+Enter বিক্রি শেষ, Esc home / leave field, Ctrl+P last receipt), wider laptop layout, printable 80mm sale receipt (optional, from last sale), PWA install for laptop (manifest + service-worker offline shell; shop data stays in IndexedDB), Capacitor Android setup (`capacitor.config.ts`, deps, scripts), and backup export/import in Settings (full JSON backup with restore preview + pre-restore snapshot, CSV export for stock/sales/purchases/supplier due). UI redesigned for the one-man counter: khata-paper surfaces, one pharmacy-green accent, big Bangla labels and touch targets, huge money figures, kata-strip perforation signature (unslop process, see PR).
 
 Next: Phase 7 sync-ready and pilot hardening. Do not build Not-in-MVP features from `docs/PROJECT.md`.
 
@@ -76,5 +76,5 @@ Settings backup export/import.
 
 F1 home, F2 sale, F3 stock, F4 purchase, F5 cash, F6 suppliers,
 F7 reports, F8 settings, Ctrl+1–8 same screens in sidebar order,
-Ctrl+K focus search, Ctrl+Enter sale Done, Esc home (while typing, Esc
+Ctrl+K focus search, Ctrl+Enter বিক্রি শেষ, Esc home (while typing, Esc
 only leaves the field), Ctrl+P print last receipt on the sale screen.

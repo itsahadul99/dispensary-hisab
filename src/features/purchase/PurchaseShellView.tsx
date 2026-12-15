@@ -1,7 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
-import { ClipboardList, PauseCircle, Search, Trash2, Truck, UserCheck } from 'lucide-react';
-import { ScreenHeader } from '../../components/StatusBadge';
-import { db, newId, type PurchaseRecord } from '../../db/database';
+import { useMemo, useRef, useState } from "react";
+import {
+  ClipboardList,
+  PauseCircle,
+  Search,
+  Trash2,
+  Truck,
+  UserCheck,
+} from "lucide-react";
+import { ScreenHeader } from "../../components/StatusBadge";
+import { db, newId, type PurchaseRecord } from "../../db/database";
 import {
   addShoppingListItem,
   completePendingPurchase,
@@ -11,20 +18,22 @@ import {
   listShoppingList,
   listSuppliersByRecent,
   PurchaseError,
-} from '../../db/purchaseService';
-import { useLiveData } from '../../db/useLiveData';
-import { formatTaka, takaToPaisa } from '../../domain/money';
+} from "../../db/purchaseService";
+import { useLiveData } from "../../db/useLiveData";
+import { formatTaka, takaToPaisa } from "../../domain/money";
 import {
   planPurchase,
   type PurchaseLineInput,
   type PurchaseSourceType,
-} from '../../domain/purchasePlan';
-import { searchProducts } from '../../domain/search';
-import type { Product, PurchaseUnit } from '../../domain/types';
-import { formatStockDisplay } from '../../domain/units';
+} from "../../domain/purchasePlan";
+import { searchProducts } from "../../domain/search";
+import type { Product, PurchaseUnit } from "../../domain/types";
+import { formatStockDisplay } from "../../domain/units";
 
-const inputCls = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-semibold tabular-nums';
-const chipCls = 'min-h-11 rounded-xl border px-3 text-sm font-bold transition active:scale-[0.98]';
+const inputCls =
+  "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold tabular-nums";
+const chipCls =
+  "min-h-14 rounded-xl border-2 px-4 text-lg font-bold transition-colors active:scale-[0.98]";
 
 interface DraftLine {
   productId: string;
@@ -38,36 +47,47 @@ interface DraftLine {
 }
 
 function parseTaka(text: string): number {
-  try { return Math.max(0, takaToPaisa(text || '0')); } catch { return 0; }
+  try {
+    return Math.max(0, takaToPaisa(text || "0"));
+  } catch {
+    return 0;
+  }
 }
 function parseQty(text: string): number {
-  const value = Number.parseInt(text || '0', 10);
+  const value = Number.parseInt(text || "0", 10);
   return Number.isFinite(value) ? value : 0;
 }
 
 export function PurchaseShellView({ onBack }: { onBack: () => void }) {
   const searchRef = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState<PurchaseSourceType>('sr_delivery');
-  const [query, setQuery] = useState('');
+  const [mode, setMode] = useState<PurchaseSourceType>("sr_delivery");
+  const [query, setQuery] = useState("");
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [supplierId, setSupplierId] = useState<string | null>(null);
-  const [newSupplierName, setNewSupplierName] = useState('');
-  const [billTaka, setBillTaka] = useState('');
+  const [newSupplierName, setNewSupplierName] = useState("");
+  const [billTaka, setBillTaka] = useState("");
   const [billTouched, setBillTouched] = useState(false);
-  const [paidTaka, setPaidTaka] = useState('');
-  const [transportTaka, setTransportTaka] = useState('');
-  const [invoiceNumber, setInvoiceNumber] = useState('');
-  const [pendingPurchase, setPendingPurchase] = useState<PurchaseRecord | null>(null);
+  const [paidTaka, setPaidTaka] = useState("");
+  const [transportTaka, setTransportTaka] = useState("");
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [pendingPurchase, setPendingPurchase] = useState<PurchaseRecord | null>(
+    null,
+  );
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  const [errorText, setErrorText] = useState('');
-  const [attemptId, setAttemptId] = useState(() => newId('purchase'));
+  const [message, setMessage] = useState("");
+  const [errorText, setErrorText] = useState("");
+  const [attemptId, setAttemptId] = useState(() => newId("purchase"));
 
   const { data } = useLiveData(async () => {
-    const [products, batches, suppliers, pending, shopping, recentIds] = await Promise.all([
-      db.products.toArray(), db.batches.toArray(), listSuppliersByRecent(),
-      listPendingPurchases(), listShoppingList(), getRecentPurchaseProductIds(8),
-    ]);
+    const [products, batches, suppliers, pending, shopping, recentIds] =
+      await Promise.all([
+        db.products.toArray(),
+        db.batches.toArray(),
+        listSuppliersByRecent(),
+        listPendingPurchases(),
+        listShoppingList(),
+        getRecentPurchaseProductIds(8),
+      ]);
     return { products, batches, suppliers, pending, shopping, recentIds };
   });
 
@@ -75,26 +95,41 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
   const batches = data?.batches ?? [];
   const stockByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const b of batches) if (b.status === 'active') map.set(b.productId, (map.get(b.productId) ?? 0) + b.quantityBaseUnits);
+    for (const b of batches)
+      if (b.status === "active")
+        map.set(b.productId, (map.get(b.productId) ?? 0) + b.quantityBaseUnits);
     return map;
   }, [batches]);
   const looseByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const b of batches) if (b.status === 'active') map.set(b.productId, (map.get(b.productId) ?? 0) + Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits));
+    for (const b of batches)
+      if (b.status === "active")
+        map.set(
+          b.productId,
+          (map.get(b.productId) ?? 0) +
+            Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits),
+        );
     return map;
   }, [batches]);
-  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const productById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products],
+  );
   const supplierById = useMemo(
     () => new Map((data?.suppliers ?? []).map((s) => [s.id, s])),
     [data?.suppliers],
   );
 
   const results = useMemo(
-    () => (query.trim() ? searchProducts(products, query, stockByProduct, 8) : []),
+    () =>
+      query.trim() ? searchProducts(products, query, stockByProduct, 8) : [],
     [products, query, stockByProduct],
   );
   const recentProducts = useMemo(
-    () => (data?.recentIds ?? []).map((id) => productById.get(id)).filter(Boolean) as Product[],
+    () =>
+      (data?.recentIds ?? [])
+        .map((id) => productById.get(id))
+        .filter(Boolean) as Product[],
     [data?.recentIds, productById],
   );
 
@@ -108,62 +143,103 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
     expiryYearMonth: l.expiryYearMonth,
     batchNumber: l.batchNumber || null,
   }));
-  const lineTotalPaisa = lineInputs.reduce((s, l) => s + l.lineTotalCostPaisa, 0);
+  const lineTotalPaisa = lineInputs.reduce(
+    (s, l) => s + l.lineTotalCostPaisa,
+    0,
+  );
   const billPaisa = billTouched ? parseTaka(billTaka) : lineTotalPaisa;
   const paidPaisa = parseTaka(paidTaka);
   const duePaisa = billPaisa - paidPaisa;
-  const hasSupplier = Boolean(supplierId || newSupplierName.trim() || pendingPurchase?.supplierId);
+  const hasSupplier = Boolean(
+    supplierId || newSupplierName.trim() || pendingPurchase?.supplierId,
+  );
 
   const preview = useMemo(
-    () => (lines.length > 0
-      ? planPurchase(products, lineInputs, {
-          sourceType: pendingPurchase?.sourceType ?? mode,
-          // A typed new-supplier name counts as a supplier for validation.
-          supplierId: supplierId ?? (newSupplierName.trim() ? 'new-supplier' : pendingPurchase?.supplierId ?? null),
-          totalBillPaisa: billPaisa,
-          cashPaidPaisa: paidPaisa,
-          transportExpensePaisa: mode === 'self_purchase' ? parseTaka(transportTaka) : 0,
-          invoiceNumber: invoiceNumber || null,
-        })
-      : null),
+    () =>
+      lines.length > 0
+        ? planPurchase(products, lineInputs, {
+            sourceType: pendingPurchase?.sourceType ?? mode,
+            // A typed new-supplier name counts as a supplier for validation.
+            supplierId:
+              supplierId ??
+              (newSupplierName.trim()
+                ? "new-supplier"
+                : (pendingPurchase?.supplierId ?? null)),
+            totalBillPaisa: billPaisa,
+            cashPaidPaisa: paidPaisa,
+            transportExpensePaisa:
+              mode === "self_purchase" ? parseTaka(transportTaka) : 0,
+            invoiceNumber: invoiceNumber || null,
+          })
+        : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [products, JSON.stringify(lineInputs), mode, supplierId, newSupplierName, billPaisa, paidPaisa, transportTaka, invoiceNumber, pendingPurchase],
+    [
+      products,
+      JSON.stringify(lineInputs),
+      mode,
+      supplierId,
+      newSupplierName,
+      billPaisa,
+      paidPaisa,
+      transportTaka,
+      invoiceNumber,
+      pendingPurchase,
+    ],
   );
   const plan = preview?.ok ? preview.plan : null;
-  const previewError = preview && !preview.ok ? preview.messageBangla : '';
+  const previewError = preview && !preview.ok ? preview.messageBangla : "";
 
   function resetForm() {
-    setLines([]); setSupplierId(null); setNewSupplierName('');
-    setBillTaka(''); setBillTouched(false); setPaidTaka('');
-    setTransportTaka(''); setInvoiceNumber(''); setPendingPurchase(null);
-    setAttemptId(newId('purchase')); setQuery('');
+    setLines([]);
+    setSupplierId(null);
+    setNewSupplierName("");
+    setBillTaka("");
+    setBillTouched(false);
+    setPaidTaka("");
+    setTransportTaka("");
+    setInvoiceNumber("");
+    setPendingPurchase(null);
+    setAttemptId(newId("purchase"));
+    setQuery("");
     searchRef.current?.focus();
   }
 
-  function addProduct(product: Product, shoppingItemId: string | null = null, suggestedStrips: number | null = null) {
-    setLines((prev) => [...prev, {
-      productId: product.id,
-      quantity: String(suggestedStrips ?? 1),
-      unit: product.piecesPerStrip > 1 ? 'strip' : product.baseUnit,
-      freeQuantity: '',
-      costTaka: '',
-      expiryYearMonth: '',
-      batchNumber: '',
-      shoppingItemId,
-    }]);
-    setMessage(''); setErrorText('');
+  function addProduct(
+    product: Product,
+    shoppingItemId: string | null = null,
+    suggestedStrips: number | null = null,
+  ) {
+    setLines((prev) => [
+      ...prev,
+      {
+        productId: product.id,
+        quantity: String(suggestedStrips ?? 1),
+        unit: product.piecesPerStrip > 1 ? "strip" : product.baseUnit,
+        freeQuantity: "",
+        costTaka: "",
+        expiryYearMonth: "",
+        batchNumber: "",
+        shoppingItemId,
+      },
+    ]);
+    setMessage("");
+    setErrorText("");
   }
 
   function updateLine(index: number, patch: Partial<DraftLine>) {
-    setLines((prev) => prev.map((l, i) => (i === index ? { ...l, ...patch } : l)));
+    setLines((prev) =>
+      prev.map((l, i) => (i === index ? { ...l, ...patch } : l)),
+    );
   }
 
   async function handleDone() {
     if (saving || lines.length === 0) return;
-    setSaving(true); setErrorText('');
+    setSaving(true);
+    setErrorText("");
     try {
       const boughtShoppingItemIds = lines
-        .map((l) => l.shoppingItemId).filter(Boolean) as string[];
+        .map((l) => l.shoppingItemId)
+        .filter(Boolean) as string[];
       const result = pendingPurchase
         ? await completePendingPurchase({
             purchaseId: pendingPurchase.id,
@@ -181,31 +257,49 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             lines: lineInputs,
             totalBillPaisa: billPaisa,
             cashPaidPaisa: paidPaisa,
-            transportExpensePaisa: mode === 'self_purchase' ? parseTaka(transportTaka) : 0,
+            transportExpensePaisa:
+              mode === "self_purchase" ? parseTaka(transportTaka) : 0,
             invoiceNumber: invoiceNumber || null,
             boughtShoppingItemIds,
           });
       setMessage(
-        `কেনা সেভ হয়েছে ✅ বিল ${formatTaka(result.purchase.totalBillPaisa)}, ` +
-        `নগদ ${formatTaka(result.purchase.cashPaidPaisa)}` +
-        (result.purchase.duePaisa > 0 ? `, বাকি ${formatTaka(result.purchase.duePaisa)}` : '') +
-        (result.purchase.duePaisa < 0 ? `, অগ্রিম ${formatTaka(-result.purchase.duePaisa)}` : ''),
+        `কেনা সেভ হয়েছে বিল ${formatTaka(result.purchase.totalBillPaisa)}, ` +
+          `নগদ ${formatTaka(result.purchase.cashPaidPaisa)}` +
+          (result.purchase.duePaisa > 0
+            ? `, বাকি ${formatTaka(result.purchase.duePaisa)}`
+            : "") +
+          (result.purchase.duePaisa < 0
+            ? `, অগ্রিম ${formatTaka(-result.purchase.duePaisa)}`
+            : ""),
       );
       resetForm();
     } catch (e) {
-      setErrorText(e instanceof PurchaseError || e instanceof Error ? e.message : 'সেভ হয়নি');
-    } finally { setSaving(false); }
+      setErrorText(
+        e instanceof PurchaseError || e instanceof Error
+          ? e.message
+          : "সেভ হয়নি",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleQuickReceive() {
     if (saving) return;
-    if (!hasSupplier) { setErrorText('দ্রুত রিসিভে সরবরাহকারী লাগবে'); return; }
-    if (billPaisa <= 0) { setErrorText('মোট বিল দিন'); return; }
-    setSaving(true); setErrorText('');
+    if (!hasSupplier) {
+      setErrorText("দ্রুত রিসিভে সরবরাহকারী লাগবে");
+      return;
+    }
+    if (billPaisa <= 0) {
+      setErrorText("মোট বিল দিন");
+      return;
+    }
+    setSaving(true);
+    setErrorText("");
     try {
       const result = await completePurchase({
         purchaseId: attemptId,
-        sourceType: 'sr_delivery',
+        sourceType: "sr_delivery",
         supplierId,
         newSupplierName: supplierId ? null : newSupplierName,
         lines: [],
@@ -216,45 +310,56 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       });
       setMessage(
         `দ্রুত রিসিভ সেভ হয়েছে ⏳ বিল ${formatTaka(result.purchase.totalBillPaisa)}` +
-        (result.purchase.duePaisa > 0 ? `, বাকি ${formatTaka(result.purchase.duePaisa)}` : '') +
-        ' — লাইন এন্ট্রি বাকি, স্টক এখনো বাড়ে নাই',
+          (result.purchase.duePaisa > 0
+            ? `, বাকি ${formatTaka(result.purchase.duePaisa)}`
+            : "") +
+          " — লাইন এন্ট্রি বাকি, স্টক এখনো বাড়ে নাই",
       );
       resetForm();
     } catch (e) {
-      setErrorText(e instanceof Error ? e.message : 'সেভ হয়নি');
-    } finally { setSaving(false); }
+      setErrorText(e instanceof Error ? e.message : "সেভ হয়নি");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function resumePending(purchase: PurchaseRecord) {
     setPendingPurchase(purchase);
     setMode(purchase.sourceType);
     setSupplierId(purchase.supplierId);
-    setNewSupplierName('');
+    setNewSupplierName("");
     setBillTaka(String(purchase.totalBillPaisa / 100));
     setBillTouched(true);
     setPaidTaka(String(purchase.cashPaidPaisa / 100));
-    setInvoiceNumber(purchase.invoiceNumber ?? '');
+    setInvoiceNumber(purchase.invoiceNumber ?? "");
     setLines([]);
-    setMessage(''); setErrorText('');
+    setMessage("");
+    setErrorText("");
     searchRef.current?.focus();
   }
 
-  const unitOptions = (product: Product): { value: PurchaseUnit; label: string }[] =>
+  const unitOptions = (
+    product: Product,
+  ): { value: PurchaseUnit; label: string }[] =>
     product.piecesPerStrip > 1
       ? [
-          { value: 'strip', label: 'স্ট্রিপ' },
-          { value: 'box', label: 'বক্স' },
-          { value: 'piece', label: 'পিস' },
+          { value: "strip", label: "স্ট্রিপ" },
+          { value: "box", label: "বক্স" },
+          { value: "piece", label: "পিস" },
         ]
       : [{ value: product.baseUnit, label: product.baseUnit }];
 
   return (
     <div className="space-y-4">
-      <ScreenHeader title="কেনা" subtitle="SR ডেলিভারি ও নিজে কেনার হিসাব" onBack={onBack} />
+      <ScreenHeader
+        title="কেনা"
+        subtitle="SR ডেলিভারি ও নিজে কেনার হিসাব"
+        onBack={onBack}
+      />
 
       {(data?.pending ?? []).length > 0 && !pendingPurchase && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
-          <p className="flex items-center gap-2 font-bold text-amber-950">
+        <div className="rounded-2xl border border-warnink bg-warnbg p-4">
+          <p className="flex items-center gap-2 font-bold text-warnink">
             <PauseCircle className="h-5 w-5" aria-hidden="true" />
             কেনা এন্ট্রি বাকি আছে ({data?.pending.length} টি)
           </p>
@@ -264,15 +369,21 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                 key={purchase.id}
                 type="button"
                 onClick={() => resumePending(purchase)}
-                className="flex min-h-12 w-full items-center justify-between rounded-xl bg-white px-4 py-2 text-left text-sm font-semibold shadow-2xs"
+                className="flex min-h-12 w-full items-center justify-between rounded-xl bg-card px-4 py-2 text-left text-base font-semibold "
               >
                 <span>
-                  {purchase.supplierId ? supplierById.get(purchase.supplierId)?.name ?? 'সরবরাহকারী' : 'সরবরাহকারী নাই'}
-                  {' · '}{new Date(purchase.createdAt).toLocaleDateString('bn-BD')}
+                  {purchase.supplierId
+                    ? (supplierById.get(purchase.supplierId)?.name ??
+                      "সরবরাহকারী")
+                    : "সরবরাহকারী নাই"}
+                  {" · "}
+                  {new Date(purchase.createdAt).toLocaleDateString("bn-BD")}
                 </span>
                 <span className="tabular-nums">
                   বিল {formatTaka(purchase.totalBillPaisa)}
-                  {purchase.duePaisa > 0 ? ` · বাকি ${formatTaka(purchase.duePaisa)}` : ''}
+                  {purchase.duePaisa > 0
+                    ? ` · বাকি ${formatTaka(purchase.duePaisa)}`
+                    : ""}
                 </span>
               </button>
             ))}
@@ -281,11 +392,15 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       )}
 
       {pendingPurchase ? (
-        <div className="flex items-center justify-between rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
-          <p className="text-sm font-bold text-amber-950">
+        <div className="flex items-center justify-between rounded-2xl border border-warnink bg-warnbg px-4 py-3">
+          <p className="text-base font-bold text-warnink">
             বাকি এন্ট্রি সম্পূর্ণ করছেন — ওষুধের লাইন যোগ করুন
           </p>
-          <button type="button" onClick={resetForm} className={`${chipCls} border-amber-300 bg-white`}>
+          <button
+            type="button"
+            onClick={resetForm}
+            className={`${chipCls} border-warnink bg-card`}
+          >
             বাতিল
           </button>
         </div>
@@ -293,9 +408,11 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={() => setMode('sr_delivery')}
-            className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-4 text-base font-bold transition ${
-              mode === 'sr_delivery' ? 'border-amber-600 bg-amber-50 text-amber-950' : 'border-slate-200 bg-white text-slate-700'
+            onClick={() => setMode("sr_delivery")}
+            className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-4 text-base font-bold transition-colors ${
+              mode === "sr_delivery"
+                ? "border-warnink bg-warnbg text-warnink"
+                : "border-line bg-card text-ink2"
             }`}
           >
             <Truck className="h-5 w-5" aria-hidden="true" />
@@ -303,9 +420,11 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
           </button>
           <button
             type="button"
-            onClick={() => setMode('self_purchase')}
-            className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-4 text-base font-bold transition ${
-              mode === 'self_purchase' ? 'border-amber-600 bg-amber-50 text-amber-950' : 'border-slate-200 bg-white text-slate-700'
+            onClick={() => setMode("self_purchase")}
+            className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-4 text-base font-bold transition-colors ${
+              mode === "self_purchase"
+                ? "border-warnink bg-warnbg text-warnink"
+                : "border-line bg-card text-ink2"
             }`}
           >
             <UserCheck className="h-5 w-5" aria-hidden="true" />
@@ -315,17 +434,20 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       )}
 
       {/* Supplier: recent one-tap chips, optional unless due */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <h3 className="mb-2 text-base font-bold text-slate-900">
-          সরবরাহকারী {duePaisa !== 0 ? '(বাকি থাকলে লাগবে)' : '(না দিলেও চলবে)'}
+      <section className="rounded-2xl border border-line bg-card p-4 ">
+        <h3 className="mb-2 text-base font-bold text-ink">
+          সরবরাহকারী {duePaisa !== 0 ? "(বাকি থাকলে লাগবে)" : "(না দিলেও চলবে)"}
         </h3>
         <div className="flex flex-wrap gap-2">
           {(data?.suppliers ?? []).slice(0, 8).map((supplier) => (
             <button
               key={supplier.id}
               type="button"
-              onClick={() => { setSupplierId(supplier.id); setNewSupplierName(''); }}
-              className={`${chipCls} ${supplierId === supplier.id ? 'border-amber-600 bg-amber-50 text-amber-950' : 'border-slate-200 bg-white text-slate-700'}`}
+              onClick={() => {
+                setSupplierId(supplier.id);
+                setNewSupplierName("");
+              }}
+              className={`${chipCls} ${supplierId === supplier.id ? "border-warnink bg-warnbg text-warnink" : "border-line bg-card text-ink2"}`}
             >
               {supplier.name}
             </button>
@@ -334,7 +456,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             <button
               type="button"
               onClick={() => setSupplierId(null)}
-              className={`${chipCls} border-slate-200 bg-slate-50 text-slate-600`}
+              className={`${chipCls} border-line bg-raised text-ink2`}
             >
               সরবরাহকারী নাই
             </button>
@@ -351,9 +473,12 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       </section>
 
       {/* Medicine search + recent */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+      <section className="rounded-2xl border border-line bg-card p-4 ">
         <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink3"
+            aria-hidden="true"
+          />
           <input
             ref={searchRef}
             value={query}
@@ -370,7 +495,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                 key={product.id}
                 type="button"
                 onClick={() => addProduct(product)}
-                className={`${chipCls} border-slate-200 bg-slate-50 text-slate-800`}
+                className={`${chipCls} border-line bg-raised text-ink`}
               >
                 {product.brandName} {product.strength}
               </button>
@@ -383,24 +508,38 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
               <button
                 type="button"
                 onClick={() => addProduct(product)}
-                className="flex min-h-12 flex-1 items-center justify-between rounded-xl bg-slate-50 px-4 py-2 text-left"
+                className="flex min-h-12 flex-1 items-center justify-between rounded-xl bg-raised px-4 py-2 text-left"
               >
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-ink">
                   {product.brandName} {product.strength}
-                  {product.isDemo ? ' · Demo' : ''}
+                  {product.isDemo ? " · Demo" : ""}
                 </span>
-                <span className="text-sm text-slate-500 tabular-nums">
-                  স্টক {formatStockDisplay(stockByProduct.get(product.id) ?? 0, looseByProduct.get(product.id) ?? 0, product.piecesPerStrip, product.baseUnit).label}
+                <span className="text-base text-ink3 tabular-nums">
+                  স্টক{" "}
+                  {
+                    formatStockDisplay(
+                      stockByProduct.get(product.id) ?? 0,
+                      looseByProduct.get(product.id) ?? 0,
+                      product.piecesPerStrip,
+                      product.baseUnit,
+                    ).label
+                  }
                 </span>
               </button>
               <button
                 type="button"
                 title="কেনার লিস্টে রাখুন"
-                onClick={() => void addShoppingListItem(
-                  product.id,
-                  Math.max(product.lowStockThresholdBaseUnits, product.lowStockThresholdBaseUnits * 2 - (stockByProduct.get(product.id) ?? 0)),
-                ).then(() => setMessage('কেনার লিস্টে রাখা হয়েছে'))}
-                className={`${chipCls} border-slate-200 bg-white text-slate-700`}
+                onClick={() =>
+                  void addShoppingListItem(
+                    product.id,
+                    Math.max(
+                      product.lowStockThresholdBaseUnits,
+                      product.lowStockThresholdBaseUnits * 2 -
+                        (stockByProduct.get(product.id) ?? 0),
+                    ),
+                  ).then(() => setMessage("কেনার লিস্টে রাখা হয়েছে"))
+                }
+                className={`${chipCls} border-line bg-card text-ink2`}
               >
                 <ClipboardList className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -411,29 +550,45 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
 
       {/* Shopping list */}
       {(data?.shopping ?? []).length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-slate-900">
-            <ClipboardList className="h-5 w-5" aria-hidden="true" /> কেনার লিস্ট (কম স্টক)
+        <section className="rounded-2xl border border-line bg-card p-4 ">
+          <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-ink">
+            <ClipboardList className="h-5 w-5" aria-hidden="true" /> কেনার লিস্ট
+            (কম স্টক)
           </h3>
           <div className="space-y-2">
             {data?.shopping.map((entry) => {
               const product = productById.get(entry.productId);
               return (
-                <div key={entry.productId} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2">
-                  <span className="text-sm font-semibold text-slate-800">
+                <div
+                  key={entry.productId}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-raised px-4 py-2"
+                >
+                  <span className="text-base font-semibold text-ink">
                     {entry.productName} {entry.strength}
-                    <span className="block text-xs font-medium text-slate-500 tabular-nums">
-                      স্টক {entry.currentStockBaseUnits} · লাগবে প্রায় {entry.suggestedStrips ? `${entry.suggestedStrips} স্ট্রিপ` : entry.suggestedQuantityBaseUnits}
-                      {entry.estimatedCostPaisa != null ? ` · আনুমানিক ${formatTaka(entry.estimatedCostPaisa)}` : ''}
+                    <span className="block text-base font-medium text-ink3 tabular-nums">
+                      স্টক {entry.currentStockBaseUnits} · লাগবে প্রায়{" "}
+                      {entry.suggestedStrips
+                        ? `${entry.suggestedStrips} স্ট্রিপ`
+                        : entry.suggestedQuantityBaseUnits}
+                      {entry.estimatedCostPaisa != null
+                        ? ` · আনুমানিক ${formatTaka(entry.estimatedCostPaisa)}`
+                        : ""}
                     </span>
                   </span>
                   <button
                     type="button"
                     disabled={!product}
-                    onClick={() => product && addProduct(product, entry.manualItemId, entry.suggestedStrips)}
-                    className={`${chipCls} border-amber-300 bg-amber-50 text-amber-950`}
+                    onClick={() =>
+                      product &&
+                      addProduct(
+                        product,
+                        entry.manualItemId,
+                        entry.suggestedStrips,
+                      )
+                    }
+                    className={`${chipCls} border-warnink bg-warnbg text-warnink`}
                   >
-                    কিনেছি ✓
+                    কিনেছি
                   </button>
                 </div>
               );
@@ -450,20 +605,25 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             if (!product) return null;
             const planned = plan?.items[index];
             return (
-              <div key={`${draft.productId}-${index}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <div
+                key={`${draft.productId}-${index}`}
+                className="rounded-2xl border border-line bg-card p-4 "
+              >
                 <div className="mb-3 flex items-center justify-between">
-                  <p className="font-bold text-slate-900">
+                  <p className="font-bold text-ink">
                     {product.brandName} {product.strength}
                     {planned && planned.freeBaseUnits > 0 && (
-                      <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                      <span className="ml-2 rounded-lg bg-accentsoft px-2 py-0.5 text-base font-bold text-accentdark">
                         বোনাসসহ {planned.totalBaseUnits} {product.baseUnit}
                       </span>
                     )}
                   </p>
                   <button
                     type="button"
-                    onClick={() => setLines((prev) => prev.filter((_, i) => i !== index))}
-                    className="rounded-lg p-2 text-red-600 hover:bg-red-50"
+                    onClick={() =>
+                      setLines((prev) => prev.filter((_, i) => i !== index))
+                    }
+                    className="rounded-lg p-2 text-red-600 hover:bg-dangerbg"
                     aria-label="লাইন মুছুন"
                   >
                     <Trash2 className="h-5 w-5" aria-hidden="true" />
@@ -471,53 +631,104 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-slate-600">পরিমাণ</span>
-                    <input type="number" min={1} value={draft.quantity}
-                      onChange={(e) => updateLine(index, { quantity: e.target.value })}
-                      className={inputCls} />
+                    <span className="mb-1 block text-base font-semibold text-ink2">
+                      পরিমাণ
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={draft.quantity}
+                      onChange={(e) =>
+                        updateLine(index, { quantity: e.target.value })
+                      }
+                      className={inputCls}
+                    />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-slate-600">একক</span>
-                    <select value={draft.unit}
-                      onChange={(e) => updateLine(index, { unit: e.target.value as PurchaseUnit })}
-                      className={inputCls}>
+                    <span className="mb-1 block text-base font-semibold text-ink2">
+                      একক
+                    </span>
+                    <select
+                      value={draft.unit}
+                      onChange={(e) =>
+                        updateLine(index, {
+                          unit: e.target.value as PurchaseUnit,
+                        })
+                      }
+                      className={inputCls}
+                    >
                       {unitOptions(product).map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
                       ))}
                     </select>
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-slate-600">বোনাস / ফ্রি (একই একক)</span>
-                    <input type="number" min={0} value={draft.freeQuantity} placeholder="0"
-                      onChange={(e) => updateLine(index, { freeQuantity: e.target.value })}
-                      className={inputCls} />
+                    <span className="mb-1 block text-base font-semibold text-ink2">
+                      বোনাস / ফ্রি (একই একক)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={draft.freeQuantity}
+                      placeholder="0"
+                      onChange={(e) =>
+                        updateLine(index, { freeQuantity: e.target.value })
+                      }
+                      className={inputCls}
+                    />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-slate-600">মোট ক্রয়মূল্য (টাকা)</span>
-                    <input type="text" inputMode="decimal" value={draft.costTaka} placeholder="0"
-                      onChange={(e) => updateLine(index, { costTaka: e.target.value })}
-                      className={inputCls} />
+                    <span className="mb-1 block text-base font-semibold text-ink2">
+                      মোট ক্রয়মূল্য (টাকা)
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draft.costTaka}
+                      placeholder="0"
+                      onChange={(e) =>
+                        updateLine(index, { costTaka: e.target.value })
+                      }
+                      className={inputCls}
+                    />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-slate-600">মেয়াদ (মাস/বছর) *</span>
-                    <input type="month" value={draft.expiryYearMonth}
-                      onChange={(e) => updateLine(index, { expiryYearMonth: e.target.value })}
-                      className={inputCls} />
+                    <span className="mb-1 block text-base font-semibold text-ink2">
+                      মেয়াদ (মাস/বছর) *
+                    </span>
+                    <input
+                      type="month"
+                      value={draft.expiryYearMonth}
+                      onChange={(e) =>
+                        updateLine(index, { expiryYearMonth: e.target.value })
+                      }
+                      className={inputCls}
+                    />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-slate-600">ব্যাচ নম্বর (না দিলেও চলবে)</span>
-                    <input value={draft.batchNumber}
-                      onChange={(e) => updateLine(index, { batchNumber: e.target.value })}
-                      className={inputCls} />
+                    <span className="mb-1 block text-base font-semibold text-ink2">
+                      ব্যাচ নম্বর (না দিলেও চলবে)
+                    </span>
+                    <input
+                      value={draft.batchNumber}
+                      onChange={(e) =>
+                        updateLine(index, { batchNumber: e.target.value })
+                      }
+                      className={inputCls}
+                    />
                   </label>
                 </div>
                 {planned && (
-                  <p className="mt-2 text-sm text-slate-600 tabular-nums">
+                  <p className="mt-2 text-base text-ink2 tabular-nums">
                     স্টকে যোগ হবে {planned.totalBaseUnits} {product.baseUnit}
                     {planned.effectiveCostPerStripPaisa != null
                       ? ` · প্রতি স্ট্রিপ খরচ ${formatTaka(planned.effectiveCostPerStripPaisa)}`
                       : ` · প্রতি ${product.baseUnit} খরচ ${formatTaka(planned.costPerBaseUnitPaisa)}`}
-                    {planned.nearExpiryWarning ? ' · ⚠️ মেয়াদ খুব কাছে' : ''}
+                    {planned.nearExpiryWarning
+                      ? " · সাবধান: মেয়াদ খুব কাছে"
+                      : ""}
                   </p>
                 )}
               </div>
@@ -527,82 +738,137 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       )}
 
       {/* Bill / payment */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+      <section className="rounded-2xl border border-line bg-card p-4 ">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">মোট বিল (টাকা)</span>
-            <input type="text" inputMode="decimal"
+            <span className="mb-1 block text-base font-semibold text-ink2">
+              মোট বিল (টাকা)
+            </span>
+            <input
+              type="text"
+              inputMode="decimal"
               value={billTouched ? billTaka : String(lineTotalPaisa / 100)}
-              onChange={(e) => { setBillTaka(e.target.value); setBillTouched(true); }}
-              className={inputCls} />
+              onChange={(e) => {
+                setBillTaka(e.target.value);
+                setBillTouched(true);
+              }}
+              className={inputCls}
+            />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">এখন নগদ দিলাম (টাকা)</span>
-            <input type="text" inputMode="decimal" value={paidTaka} placeholder="0"
-              onChange={(e) => setPaidTaka(e.target.value)} className={inputCls} />
+            <span className="mb-1 block text-base font-semibold text-ink2">
+              এখন নগদ দিলাম (টাকা)
+            </span>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={paidTaka}
+              placeholder="0"
+              onChange={(e) => setPaidTaka(e.target.value)}
+              className={inputCls}
+            />
           </label>
-          {mode === 'self_purchase' && !pendingPurchase && (
+          {mode === "self_purchase" && !pendingPurchase && (
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold text-slate-600">যাতায়াত খরচ (টাকা)</span>
-              <input type="text" inputMode="decimal" value={transportTaka} placeholder="0"
-                onChange={(e) => setTransportTaka(e.target.value)} className={inputCls} />
+              <span className="mb-1 block text-base font-semibold text-ink2">
+                যাতায়াত খরচ (টাকা)
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={transportTaka}
+                placeholder="0"
+                onChange={(e) => setTransportTaka(e.target.value)}
+                className={inputCls}
+              />
             </label>
           )}
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">মেমো নম্বর (না থাকলে খালি)</span>
-            <input value={invoiceNumber}
-              onChange={(e) => setInvoiceNumber(e.target.value)} className={inputCls} />
+            <span className="mb-1 block text-base font-semibold text-ink2">
+              মেমো নম্বর (না থাকলে খালি)
+            </span>
+            <input
+              value={invoiceNumber}
+              onChange={(e) => setInvoiceNumber(e.target.value)}
+              className={inputCls}
+            />
           </label>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => setPaidTaka(String(billPaisa / 100))}
-            className={`${chipCls} border-slate-200 bg-slate-50 text-slate-800`}>
+          <button
+            type="button"
+            onClick={() => setPaidTaka(String(billPaisa / 100))}
+            className={`${chipCls} border-line bg-raised text-ink`}
+          >
             পুরো বিল নগদ
           </button>
-          <span className={`flex min-h-11 items-center rounded-xl px-3 text-sm font-bold tabular-nums ${
-            duePaisa > 0 ? 'bg-amber-100 text-amber-900' : duePaisa < 0 ? 'bg-sky-100 text-sky-900' : 'bg-emerald-100 text-emerald-900'
-          }`}>
-            {duePaisa > 0 ? `বাকি থাকবে ${formatTaka(duePaisa)}`
-              : duePaisa < 0 ? `অগ্রিম যাবে ${formatTaka(-duePaisa)}`
-              : 'বাকি নাই'}
+          <span
+            className={`flex min-h-12 items-center rounded-xl px-3 text-base font-bold tabular-nums ${
+              duePaisa > 0
+                ? "bg-warnbg text-warnink"
+                : duePaisa < 0
+                  ? "bg-sky-100 text-sky-900"
+                  : "bg-emerald-100 text-accentdark"
+            }`}
+          >
+            {duePaisa > 0
+              ? `বাকি থাকবে ${formatTaka(duePaisa)}`
+              : duePaisa < 0
+                ? `অগ্রিম যাবে ${formatTaka(-duePaisa)}`
+                : "বাকি নাই"}
           </span>
         </div>
         {plan && plan.warningsBangla.length > 0 && (
-          <p className="mt-2 text-sm font-medium text-amber-700">
-            {plan.warningsBangla.join(' · ')}
+          <p className="mt-2 text-base font-medium text-warnink">
+            {plan.warningsBangla.join(" · ")}
           </p>
         )}
         {previewError && lines.length > 0 && (
-          <p className="mt-2 text-sm font-bold text-red-700">{previewError}</p>
+          <p className="mt-2 text-base font-bold text-dangerink">
+            {previewError}
+          </p>
         )}
       </section>
 
-      {message && <p className="rounded-xl bg-emerald-50 px-4 py-3 font-semibold text-emerald-900">{message}</p>}
-      {errorText && <p className="rounded-xl bg-red-50 px-4 py-3 font-semibold text-red-800">{errorText}</p>}
+      {message && (
+        <p className="rounded-xl bg-accentsoft px-4 py-3 font-semibold text-accentdark">
+          {message}
+        </p>
+      )}
+      {errorText && (
+        <p className="rounded-xl bg-dangerbg px-4 py-3 font-semibold text-dangerink">
+          {errorText}
+        </p>
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <button
           type="button"
           disabled={saving || lines.length === 0 || !plan}
           onClick={() => void handleDone()}
-          className="min-h-14 flex-1 rounded-2xl bg-amber-600 px-6 text-lg font-bold text-white transition enabled:active:scale-[0.99] disabled:opacity-40"
+          className="min-h-14 flex-1 rounded-2xl bg-accent px-6 text-xl font-bold text-white hover:bg-accentdark transition-colors enabled:active:scale-[0.99] disabled:opacity-40"
         >
-          {saving ? 'সেভ হচ্ছে…' : pendingPurchase ? 'এন্ট্রি সম্পূর্ণ করুন' : 'কেনা সেভ করুন'}
+          {saving
+            ? "সেভ হচ্ছে…"
+            : pendingPurchase
+              ? "এন্ট্রি সম্পূর্ণ করুন"
+              : "কেনা সেভ করুন"}
         </button>
-        {!pendingPurchase && mode === 'sr_delivery' && lines.length === 0 && (
+        {!pendingPurchase && mode === "sr_delivery" && lines.length === 0 && (
           <button
             type="button"
             disabled={saving}
             onClick={() => void handleQuickReceive()}
-            className="min-h-14 flex-1 rounded-2xl border-2 border-amber-600 bg-amber-50 px-6 text-lg font-bold text-amber-950 transition active:scale-[0.99] disabled:opacity-40"
+            className="min-h-14 flex-1 rounded-2xl border-2 border-warnink bg-warnbg px-6 text-lg font-bold text-warnink transition-colors active:scale-[0.99] disabled:opacity-40"
           >
             তাড়াহুড়া — পরে এন্ট্রি করব
           </button>
         )}
       </div>
-      {!pendingPurchase && mode === 'sr_delivery' && lines.length === 0 && (
-        <p className="text-sm text-slate-500">
-          SR অপেক্ষা করলে শুধু সরবরাহকারী, মোট বিল আর নগদ দিয়ে দ্রুত রিসিভ করুন — স্টক লাইন এন্ট্রির পর বাড়বে।
+      {!pendingPurchase && mode === "sr_delivery" && lines.length === 0 && (
+        <p className="text-base text-ink3">
+          SR অপেক্ষা করলে শুধু সরবরাহকারী, মোট বিল আর নগদ দিয়ে দ্রুত রিসিভ করুন — স্টক
+          লাইন এন্ট্রির পর বাড়বে।
         </p>
       )}
     </div>

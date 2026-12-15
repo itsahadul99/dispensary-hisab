@@ -1,21 +1,18 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react";
 
 interface BigActionTileProps {
   title: string;
   subtitle: string;
   shortcut?: string;
   icon: ReactNode;
-  tone: 'teal' | 'indigo' | 'amber' | 'emerald';
+  tone: "teal" | "indigo" | "amber" | "emerald";
   onClick: () => void;
 }
 
-const TONE_CLASSES: Record<BigActionTileProps['tone'], string> = {
-  teal: 'bg-teal-700 text-white hover:bg-teal-800 focus-visible:ring-teal-500',
-  indigo: 'bg-indigo-700 text-white hover:bg-indigo-800 focus-visible:ring-indigo-500',
-  amber: 'bg-amber-600 text-white hover:bg-amber-700 focus-visible:ring-amber-500',
-  emerald: 'bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:ring-emerald-500',
-};
-
+/**
+ * One filled tile only: বিক্রি, the counter action done all day.
+ * The rest are quiet paper cards so the eye lands on sale first.
+ */
 export function BigActionTile({
   title,
   subtitle,
@@ -24,26 +21,47 @@ export function BigActionTile({
   tone,
   onClick,
 }: BigActionTileProps) {
+  const primary = tone === "teal";
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group relative flex min-h-28 w-full flex-col justify-between rounded-2xl p-5 text-left shadow-sm transition active:scale-[0.98] focus-visible:ring-4 focus-visible:outline-none sm:min-h-32 ${TONE_CLASSES[tone]}`}
+      className={`relative flex min-h-32 w-full flex-col justify-between overflow-hidden rounded-2xl border-2 p-5 text-left transition-colors active:scale-[0.99] focus-visible:outline-none sm:min-h-36 ${
+        primary
+          ? "border-accentdark bg-accent text-white hover:bg-accentdark"
+          : "border-line bg-card text-ink hover:bg-raised"
+      }`}
     >
       <div className="flex w-full items-start justify-between gap-2">
-        <span className="rounded-xl bg-white/15 p-2.5">{icon}</span>
+        <span
+          className={`rounded-xl p-2.5 ${primary ? "bg-white/15 text-white" : "bg-accentsoft text-accentdark"}`}
+        >
+          {icon}
+        </span>
         {shortcut ? (
-          <kbd className="hidden rounded-lg bg-black/20 px-2.5 py-1 text-xs font-bold tracking-wide text-white/95 lg:inline-block">
+          <kbd
+            className={`hidden rounded-md px-2 py-1 text-base font-semibold lg:inline-block ${
+              primary ? "bg-black/20 text-white" : "bg-raised text-ink2"
+            }`}
+          >
             {shortcut}
           </kbd>
         ) : null}
       </div>
       <div className="mt-3">
-        <p className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-          {title}
+        <p className="text-3xl font-bold sm:text-4xl">{title}</p>
+        <p
+          className={`mt-1 text-base font-medium ${primary ? "text-white/90" : "text-ink2"}`}
+        >
+          {subtitle}
         </p>
-        <p className="mt-0.5 text-sm font-medium text-white/90">{subtitle}</p>
       </div>
+      {primary ? (
+        <span
+          aria-hidden="true"
+          className="strip-edge absolute inset-x-0 bottom-0"
+        />
+      ) : null}
     </button>
   );
 }
