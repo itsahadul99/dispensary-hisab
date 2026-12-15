@@ -27,6 +27,7 @@ import {
   type PurchaseSourceType,
 } from "../../domain/purchasePlan";
 import { searchProducts } from "../../domain/search";
+import { AddMedicineMini } from "../stock/AddMedicineMini";
 import type { Product, PurchaseUnit } from "../../domain/types";
 import { formatStockDisplay } from "../../domain/units";
 
@@ -545,6 +546,16 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
               </button>
             </div>
           ))}
+          {query.trim() && results.length === 0 ? (
+            <AddMedicineMini
+              initialName={query.trim()}
+              onCreated={(product) => {
+                addProduct(product);
+                setQuery("");
+                setMessage("নতুন ওষুধ যোগ হয়েছে, কেনার লাইনে এসেছে");
+              }}
+            />
+          ) : null}
         </div>
       </section>
 

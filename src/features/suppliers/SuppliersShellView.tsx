@@ -2,11 +2,13 @@ import { useState } from "react";
 import { ScreenHeader } from "../../components/StatusBadge";
 import { newId } from "../../db/database";
 import {
-  addSupplier,
+  addSupplierWithDetails,
+  editSupplier,
   listSupplierBalances,
   listSupplierHistory,
   recordSupplierPayment,
 } from "../../db/purchaseService";
+import { paisaToTakaString } from "../../domain/money";
 import { useLiveData } from "../../db/useLiveData";
 import { formatTaka, takaToPaisa } from "../../domain/money";
 
@@ -23,6 +25,13 @@ function parseTaka(text: string): number {
 
 export function SuppliersShellView({ onBack }: { onBack: () => void }) {
   const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newOpeningDue, setNewOpeningDue] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editCompany, setEditCompany] = useState("");
+  const [editOpeningDue, setEditOpeningDue] = useState("");
   const [payAmounts, setPayAmounts] = useState<Record<string, string>>({});
   const [payNotes, setPayNotes] = useState<Record<string, string>>({});
   const [historyFor, setHistoryFor] = useState<string | null>(null);
@@ -48,9 +57,16 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
   async function handleAddSupplier() {
     if (!newName.trim()) return;
     try {
-      await addSupplier(newName);
+      await addSupplierWithDetails({
+        name: newName,
+        phone: newPhone,
+        company: "",
+        openingDuePaisa: parseTaka(newOpeningDue),
+      });
       setMessage("সরবরাহকারী যোগ হয়েছে");
       setNewName("");
+      setNewPhone("");
+      setNewOpeningDue("");
       setErrorText("");
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "যোগ হয়নি");
@@ -115,11 +131,25 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
 
       <section className="rounded-2xl border border-line bg-card p-4 ">
         <h3 className="mb-2 text-base font-bold text-ink">নতুন সরবরাহকারী</h3>
-        <div className="flex gap-2">
+        <div className="grid gap-2 sm:grid-cols-3">
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="নাম / কোম্পানি"
+            className={inputCls}
+          />
+          <input
+            value={newPhone}
+            onChange={(e) => setNewPhone(e.target.value)}
+            placeholder="ফোন নম্বর (ঐচ্ছিক)"
+            inputMode="tel"
+            className={inputCls}
+          />
+          <input
+            value={newOpeningDue}
+            onChange={(e) => setNewOpeningDue(e.target.value)}
+            placeholder="আগের বাকি টাকা (থাকলে)"
+            inputMode="decimal"
             className={inputCls}
           />
           <button
@@ -158,6 +188,8 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
               <div>
                 <p className="text-lg font-bold text-ink">{row.name}</p>
                 <p className="text-base text-ink3">
+                  {row.phone ? `ফোন ${row.phone} • ` : ""}
+                  {row.company ? `${row.company} • ` : ""}
                   {row.oldestDueAt
                     ? `সবচেয়ে পুরানো বাকি: ${new Date(row.oldestDueAt).toLocaleDateString("bn-BD")}`
                     : row.openingDuePaisa > 0
@@ -217,6 +249,48 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
               </button>
             </div>
 
+            <button
+              type="button"
+              onClick={() => {
+                if (editId === row.supplierId) {
+                  setEditId(null);
+                } else {
+                  setEditId(row.supplierId);
+                  setEditName(row.name);
+                  setEditPhone(row.phone ?? "");
+                  setEditCompany(row.company ?? "");
+                  setEditOpeningDue(paisaToTakaString(row.openingDuePaisa));
+                }
+              }}
+              className="mt-3 mr-2 min-h-12 rounded-xl border border-accent bg-card px-4 text-base font-bold text-accentdark"
+            >
+              {editId === row.supplierId ? "ঠিক করা বন্ধ করুন" : "নাম/ফোন/শুরুর বাকি ঠিক করুন"}
+            </button>
+            {editId === row.supplierId && (
+              <div className="mt-3 grid gap-2 rounded-xl bg-raised p-3 sm:grid-cols-2">
+                <input value={editName} onChange={(e) => setEditName(e.target.value)}
+                  placeholder="নাম" className={inputCls} />
+                <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)}
+                  placeholder="ফোন নম্বর" inputMode="tel" className={inputCls} />
+                <input value={editCompany} onChange={(e) => setEditCompany(e.target.value)}
+                  placeholder="কোম্পানি (ঐচ্ছিক)" className={inputCls} />
+                <input value={editOpeningDue} onChange={(e) => setEditOpeningDue(e.target.value)}
+                  placeholder="শুরুর বাকি টাকা" inputMode="decimal" className={inputCls} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    void editSupplier(row.supplierId, {
+                      name: editName, phone: editPhone, company: editCompany,
+                      openingDuePaisa: parseTaka(editOpeningDue),
+                    }).then(() => { setMessage("সরবরাহকারীর তথ্য ঠিক করা হয়েছে"); setEditId(null); setErrorText(""); })
+                      .catch((e) => setErrorText(e instanceof Error ? e.message : "ঠিক হয়নি"));
+                  }}
+                  className="min-h-12 rounded-xl bg-accent px-5 font-bold text-white"
+                >
+                  ঠিক করে সেভ করুন
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={() =>

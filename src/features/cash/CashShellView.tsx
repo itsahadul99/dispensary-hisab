@@ -4,6 +4,8 @@ import {
   addManualCashEntry,
   closeDay,
   getCashDayView,
+  listVoidedManualEntryIds,
+  voidManualCashEntry,
 } from "../../db/cashService";
 import { newId } from "../../db/database";
 import { useLiveData } from "../../db/useLiveData";
@@ -35,7 +37,16 @@ const ENTRY_MODES: { kind: EntryMode; label: string }[] = [
 ];
 
 export function CashShellView({ onBack }: { onBack: () => void }) {
-  const { data: view, error } = useLiveData(() => getCashDayView(), []);
+  const { data, error } = useLiveData(async () => {
+    const [view, voidedIds] = await Promise.all([
+      getCashDayView(),
+      listVoidedManualEntryIds(),
+    ]);
+    return { view, voidedIds };
+  }, []);
+  const view = data?.view;
+  const voidedIds = data?.voidedIds ?? new Set<string>();
+  const [voidConfirmId, setVoidConfirmId] = useState<string | null>(null);
   const [entryKind, setEntryKind] = useState<EntryMode>("shop_expense");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -427,6 +438,10 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
 
           <section className="rounded-2xl border border-line bg-card p-4">
             <h3 className="text-base font-bold text-ink">আজকের ক্যাশ লেজার</h3>
+            <p className="text-base font-semibold text-ink2">
+              হাতে লেখা খরচ/মালিকের টাকা ভুল হলে বাতিল করা যায়। বিক্রি ও
+              সরবরাহকারী পরিশোধ নিজের স্ক্রিন থেকে ঠিক হয়।
+            </p>
             {view.events.length === 0 ? (
               <p className="mt-2 font-bold text-ink2">আজ কোনো ক্যাশ এন্ট্রি নাই</p>
             ) : (
@@ -445,11 +460,40 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
                         </span>
                       ) : null}
                     </span>
-                    <span
-                      className={`font-bold tabular-nums ${event.amountPaisa >= 0 ? "text-accentdark" : "text-dangerink"}`}
-                    >
-                      {event.amountPaisa >= 0 ? "+" : "-"}
-                      {formatTaka(Math.abs(event.amountPaisa))}
+                    <span className="flex items-center gap-2">
+                      <span
+                        className={`font-bold tabular-nums ${event.amountPaisa >= 0 ? "text-accentdark" : "text-dangerink"}`}
+                      >
+                        {event.amountPaisa >= 0 ? "+" : "-"}
+                        {formatTaka(Math.abs(event.amountPaisa))}
+                      </span>
+                      {event.referenceType === "manual_cash" &&
+                      !voidedIds.has(event.id) ? (
+                        voidConfirmId === event.id ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void voidManualCashEntry(event.id)
+                                .then(() => setVoidConfirmId(null))
+                                .catch(() => setVoidConfirmId(null));
+                            }}
+                            className="min-h-12 rounded-xl bg-dangerink px-3 font-bold text-white"
+                          >
+                            নিশ্চিত বাতিল করুন
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setVoidConfirmId(event.id)}
+                            className="min-h-12 rounded-xl border border-line bg-card px-3 font-bold text-dangerink"
+                          >
+                            ভুল এন্ট্রি বাতিল
+                          </button>
+                        )
+                      ) : null}
+                      {voidedIds.has(event.id) ? (
+                        <span className="font-bold text-ink3">বাতিল করা</span>
+                      ) : null}
                     </span>
                   </div>
                 ))}
