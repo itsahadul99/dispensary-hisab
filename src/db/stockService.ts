@@ -5,6 +5,7 @@ import {
 } from "../domain/stockHealth";
 import type { Batch } from "../domain/types";
 import { db, getDeviceId, newId, type DispensaryDb } from "./database";
+import { recordEvent } from "./eventService";
 
 export async function listBatchHealthEntries(
   database: DispensaryDb = db,
@@ -63,6 +64,7 @@ export async function quarantineExpiredBatch(
     "rw",
     database.batches,
     database.stockMovements,
+    database.events,
     async () => {
       const batch = await database.batches.get(batchId);
       if (!batch) throw new Error("ব্যাচ পাওয়া যায়নি");
@@ -90,6 +92,13 @@ export async function quarantineExpiredBatch(
         nowIso,
         deviceId,
       );
+      await recordEvent(database, {
+        deviceId,
+        type: "batch_quarantined",
+        entityType: "batch",
+        entityId: batch.id,
+        payload: { productId: batch.productId },
+      });
       return updated;
     },
   );
@@ -109,6 +118,7 @@ export async function destroyQuarantinedBatch(
     "rw",
     database.batches,
     database.stockMovements,
+    database.events,
     async () => {
       const batch = await database.batches.get(batchId);
       if (!batch) throw new Error("ব্যাচ পাওয়া যায়নি");
@@ -136,6 +146,16 @@ export async function destroyQuarantinedBatch(
         nowIso,
         deviceId,
       );
+      await recordEvent(database, {
+        deviceId,
+        type: "batch_destroyed",
+        entityType: "batch",
+        entityId: batch.id,
+        payload: {
+          productId: batch.productId,
+          quantityBaseUnits: batch.quantityBaseUnits,
+        },
+      });
       return updated;
     },
   );
@@ -160,6 +180,7 @@ export async function fixUnknownExpiry(
     "rw",
     database.batches,
     database.stockMovements,
+    database.events,
     async () => {
       const batch = await database.batches.get(batchId);
       if (!batch) throw new Error("ব্যাচ পাওয়া যায়নি");
@@ -182,6 +203,13 @@ export async function fixUnknownExpiry(
         nowIso,
         deviceId,
       );
+      await recordEvent(database, {
+        deviceId,
+        type: "expiry_fixed",
+        entityType: "batch",
+        entityId: batch.id,
+        payload: { productId: batch.productId, expiryYearMonth },
+      });
       return updated;
     },
   );
@@ -229,6 +257,7 @@ export async function editProductAndBatch(
     database.products,
     database.batches,
     database.stockMovements,
+    database.events,
     async () => {
       await database.products.put(plan.product);
       if (plan.priceChanged) {
@@ -262,6 +291,17 @@ export async function editProductAndBatch(
           createdAt: nowIso,
         });
       }
+      await recordEvent(database, {
+        deviceId,
+        type: "stock_edited",
+        entityType: "batch",
+        entityId: plan.batch.id,
+        payload: {
+          productId,
+          quantityDelta: plan.quantityDelta,
+          priceChanged: plan.priceChanged,
+        },
+      });
     },
   );
   return { plan, saved: true };
@@ -278,7 +318,8 @@ export async function editProductOnly(
   if (!product) throw new Error("ওষুধ পাওয়া যায়নি");
   if (!productInput.brandName.trim()) throw new Error("ওষুধের নাম দিন");
   const nowIso = asOfDate.toISOString();
-  await database.transaction("rw", database.products, database.batches, async () => {
+  const deviceId = await getDeviceId(database);
+  await database.transaction("rw", database.products, database.batches, database.events, async () => {
     const updated = {
       ...product,
       brandName: productInput.brandName.trim(),
@@ -310,5 +351,12 @@ export async function editProductOnly(
         updatedAt: nowIso,
       });
     }
+    await recordEvent(database, {
+      deviceId,
+      type: "stock_edited",
+      entityType: "product",
+      entityId: productId,
+      payload: { productOnly: true },
+    });
   });
 }

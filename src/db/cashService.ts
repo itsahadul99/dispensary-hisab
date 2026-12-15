@@ -17,6 +17,7 @@ import {
   type DayCloseRecord,
   type DispensaryDb,
 } from "./database";
+import { recordEvent } from "./eventService";
 import { businessDateOf } from "./saleService";
 
 export interface CashDayView {
@@ -65,7 +66,7 @@ export async function addManualCashEntry(
   const now = input.asOfDate ?? new Date();
   const businessDate = businessDateOf(now);
   const deviceId = await getDeviceId(database);
-  return database.transaction("rw", database.cashLedger, async () => {
+  return database.transaction("rw", database.cashLedger, database.events, async () => {
     if (input.entryId) {
       const existing = await database.cashLedger.get(input.entryId);
       if (existing) return existing;
@@ -91,6 +92,13 @@ export async function addManualCashEntry(
       businessDate,
     };
     await database.cashLedger.add(event);
+    await recordEvent(database, {
+      deviceId,
+      type: "cash_entry_added",
+      entityType: "cashLedger",
+      entityId: event.id,
+      payload: { kind: event.type, amountPaisa: event.amountPaisa, businessDate },
+    });
     return event;
   });
 }
@@ -126,6 +134,7 @@ export async function closeDay(
     "rw",
     database.cashLedger,
     database.dayCloses,
+    database.events,
     async () => {
       if (input.closeId) {
         const byId = await database.dayCloses.get(input.closeId);
@@ -187,6 +196,18 @@ export async function closeDay(
         createdAt: now.toISOString(),
         businessDate: nextBusinessDate(businessDate),
       });
+      await recordEvent(database, {
+        deviceId,
+        type: "day_closed",
+        entityType: "dayClose",
+        entityId: record.id,
+        payload: {
+          businessDate,
+          expectedPaisa: record.expectedPaisa,
+          countedPaisa: record.countedPaisa,
+          differencePaisa: record.differencePaisa,
+        },
+      });
       return record;
     },
   );
@@ -204,7 +225,7 @@ export async function voidManualCashEntry(
   asOfDate: Date = new Date(),
 ): Promise<CashLedgerEvent> {
   const deviceId = await getDeviceId(database);
-  return database.transaction("rw", database.cashLedger, async () => {
+  return database.transaction("rw", database.cashLedger, database.events, async () => {
     const entry = await database.cashLedger.get(entryId);
     if (!entry) throw new Error("এন্ট্রি পাওয়া যায়নি");
     if (entry.referenceType !== "manual_cash") {
@@ -231,6 +252,13 @@ export async function voidManualCashEntry(
       businessDate: businessDateOf(now),
     };
     await database.cashLedger.add(event);
+    await recordEvent(database, {
+      deviceId,
+      type: "cash_entry_voided",
+      entityType: "cashLedger",
+      entityId: entryId,
+      payload: { amountPaisa: event.amountPaisa },
+    });
     return event;
   });
 }

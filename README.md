@@ -37,7 +37,81 @@ Demo prices are examples only, not real MRP. Delete demo data from Settings befo
 
 - Phase 6: laptop polish + Android packaging — keyboard shortcuts (F1–F8 screens, Ctrl+1–8, Ctrl+K search focus, Ctrl+Enter বিক্রি শেষ, Esc home / leave field, Ctrl+P last receipt), wider laptop layout, printable 80mm sale receipt (optional, from last sale), PWA install for laptop (manifest + service-worker offline shell; shop data stays in IndexedDB), Capacitor Android setup (`capacitor.config.ts`, deps, scripts), and backup export/import in Settings (full JSON backup with restore preview + pre-restore snapshot, CSV export for stock/sales/purchases/supplier due). UI redesigned for the one-man counter: khata-paper surfaces, one pharmacy-green accent, big Bangla labels and touch targets, huge money figures, kata-strip perforation signature (unslop process, see PR).
 
-Next: Phase 7 sync-ready and pilot hardening. Do not build Not-in-MVP features from `docs/PROJECT.md`.
+- Phase 7: sync-ready + pilot hardening — append-only event ledger (every sale/purchase/cash/stock/supplier/settings mutation records an event with unique id, device_id, timestamp, sync status pending/synced; pre-Phase-7 data backfilled once with deterministic ids), idempotent merge import between devices, global error boundary + database-open recovery screen (Bangla, data-safe message, reload, backup export), first-run setup checklist on Home/Settings, tickable 14-day pilot checklist in Settings, storage-quota warning, shop/device name + pending-event count + last-backup time in Settings. Supabase sync adapter is present but OFF unless keys are provided (below).
+
+MVP phases 1-7 are complete. Next is the 14-day pilot in one real shop (below), then fix only what blocks daily use. Do not build Not-in-MVP features from `docs/PROJECT.md`.
+
+## Moving data between phone and laptop (merge import)
+
+Settings → পুরো ব্যাকআপ ডাউনলোড (JSON) on one device, then Settings →
+অন্য ডিভাইসের ডাটা মার্জ করুন on the other. Merge never deletes local data
+and importing the same file twice adds nothing the second time — rows and
+events are deduplicated by id, and the result summary is shown in Bangla
+(নতুন / আপডেট / আগেই ছিল বাদ).
+
+Conflict rules (deterministic, same result on both devices):
+
+- Append-only records (sales, purchases, cash ledger, supplier ledger,
+  stock movements, day closes, antibiotic register, events): union by id.
+  Same id with different content keeps the local row and is reported.
+- Mutable records (products, batches, suppliers, shopping list, held
+  bills): last-writer-wins by `updatedAt`; exact ties break by JSON text
+  comparison.
+- This install's device id and local backup markers are never overwritten
+  by an import; shop/device name and checklists merge by `updatedAt`.
+
+Practical note: batch quantity is a snapshot, so if the same batch is sold
+from on both devices before merging, the newer snapshot wins. For the
+pilot, sell from one main device and merge to the other for backup/viewing.
+True concurrent multi-device selling needs the Supabase sync below with
+event replay.
+
+Restore (ব্যাকআপ থেকে রিস্টোর) is different: it replaces all data with the
+backup, after keeping a pre-restore snapshot inside the app. Use merge for
+device-to-device, restore only for recovery/new device setup.
+
+## Supabase sync (optional, off by default)
+
+No keys are bundled and online sync makes no network calls until the owner
+provides their own Supabase project. To enable, the owner/developer must:
+
+1. Create a Supabase project and a `sync_events` table:
+
+   ```sql
+   create table public.sync_events (
+     id text primary key,
+     device_id text not null,
+     type text not null,
+     entity_type text not null,
+     entity_id text,
+     payload jsonb not null default '{}'::jsonb,
+     created_at timestamptz not null
+   );
+   alter table public.sync_events enable row level security;
+   -- Add policies for YOUR shop's authenticated users only.
+   -- Do not open this table to anonymous reads: payloads contain hisab.
+   ```
+
+2. Decide the auth model (one shop account per shop is recommended) and
+   write RLS policies so a shop can only read/write its own events.
+3. Build with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (see
+   `.env.example`). Never use or commit the service-role key.
+
+The adapter (`src/sync/supabaseSync.ts`) pushes pending events with
+ignore-duplicates on the event id, so re-pushing never duplicates. Pull/
+replay and auth UI are intentionally not built until the owner provides
+the project and auth decision.
+
+## 14-day pilot
+
+Settings → ১৪ দিনের পাইলট চেকলিস্ট is the tickable in-app version. In short:
+count opening stock with the owner, add supplier opening due, train only
+sale/purchase/day-close, run app + paper khata in parallel for 14 days,
+check cash/loose pieces/supplier due daily, fix only daily-use blockers,
+then ask the owner if he wants to keep it and pay. Success: sale under 20
+seconds, owner independent after 2 days, stock mismatch under 2% on counted
+top items, explainable cash difference, supplier due matches paper/memory.
+Delete demo data (Settings → Demo ডাটা মুছুন) before real shop use.
 
 ## Laptop PWA install
 
