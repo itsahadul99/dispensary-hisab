@@ -31,6 +31,7 @@ import type { Product, SaleUnit } from "../../domain/types";
 import { formatStockDisplay } from "../../domain/units";
 import { SALE_DONE_EVENT } from "../../app/shortcuts";
 import { ReceiptPrint } from "./ReceiptPrint";
+import { AddMedicineMini } from "../stock/AddMedicineMini";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold tabular-nums";
@@ -427,9 +428,16 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
             );
           })}
           {results.length === 0 ? (
-            <p className="rounded-2xl bg-card p-5 text-center font-bold">
-              ওষুধ পাওয়া যায়নি
-            </p>
+            <AddMedicineMini
+              initialName={query.trim()}
+              onCreated={(product) => {
+                addProduct(product);
+                setQuery("");
+                setMessage(
+                  "নতুন ওষুধ যোগ হয়েছে। স্টক না থাকলে বিক্রি আটকালে স্টক স্ক্রিন থেকে পরিমাণ ঠিক করুন।",
+                );
+              }}
+            />
           ) : null}
         </div>
       ) : null}

@@ -14,6 +14,7 @@ import {
 } from "../../db/stockService";
 import { useLiveData } from "../../db/useLiveData";
 import { formatTaka, takaToPaisa } from "../../domain/money";
+import { StockEditPanel } from "./StockEditPanel";
 import {
   bucketExpiryEntries,
   quarantineActionFor,
@@ -34,7 +35,13 @@ const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg";
 const labelCls = "text-base font-bold text-ink2";
 
-export function StockShellView({ onBack }: { onBack: () => void }) {
+export function StockShellView({
+  onBack,
+  initialFilter,
+}: {
+  onBack: () => void;
+  initialFilter?: string | null;
+}) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>("");
   const [sealed, setSealed] = useState("0");
@@ -52,8 +59,20 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
   const [newGeneric, setNewGeneric] = useState("");
   const [newPieces, setNewPieces] = useState("10");
   const [newMrp, setNewMrp] = useState("");
+  const [newAliases, setNewAliases] = useState("");
+  const [newThreshold, setNewThreshold] = useState("");
+  const [newAntibiotic, setNewAntibiotic] = useState(false);
+  const [editProductId, setEditProductId] = useState<string | null>(null);
+  const [editBatchId, setEditBatchId] = useState<string | undefined>(undefined);
 
-  const [filter, setFilter] = useState<StockFilter>("all");
+  const [filter, setFilter] = useState<StockFilter>(
+    initialFilter === "low" ||
+      initialFilter === "near_expiry" ||
+      initialFilter === "expired" ||
+      initialFilter === "quarantine"
+      ? initialFilter
+      : "all",
+  );
   const [fixExpiryByBatch, setFixExpiryByBatch] = useState<
     Record<string, string>
   >({});
@@ -131,7 +150,11 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
         stripsPerBox: 10,
         mrpPerStripPaisa: pieces > 1 ? mrpStrip : null,
         mrpPerBaseUnitPaisa: mrpStrip ? Math.round(mrpStrip / pieces) : 0,
-        aliases: [],
+        aliases: newAliases.split(",").map((a) => a.trim()).filter(Boolean),
+        lowStockThresholdBaseUnits: newThreshold
+          ? Math.max(0, Number(newThreshold) || 0)
+          : undefined,
+        isAntibiotic: newAntibiotic,
       });
       setSelectedId(product.id);
       setShowAdd(false);
@@ -156,6 +179,9 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
         placeholder="ওষুধ খুঁজুন: napa, nepa, paracetamol, seclo…"
         className="min-h-14 w-full rounded-2xl border-2 border-accent bg-card px-4 text-lg font-semibold"
       />
+      <p className="text-base font-semibold text-ink2">
+        ওষুধে ট্যাপ করলে দাম, পরিমাণ, মেয়াদ ঠিক করা যাবে।
+      </p>
       {error ? (
         <p className="rounded-xl bg-dangerbg p-3 font-bold text-dangerink">
           {error}
@@ -166,6 +192,23 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
           {message}
         </p>
       ) : null}
+
+      {editProductId
+        ? (() => {
+            const editRow = (rows ?? []).find(
+              (r) => r.product.id === editProductId,
+            );
+            return editRow ? (
+              <StockEditPanel
+                key={`${editRow.product.id}-${editBatchId ?? ""}`}
+                row={editRow}
+                initialBatchId={editBatchId}
+                onClose={() => setEditProductId(null)}
+                onSaved={setMessage}
+              />
+            ) : null;
+          })()
+        : null}
 
       <section className="rounded-2xl border border-line bg-card p-4">
         <h3 className="text-lg font-bold">শুরুর স্টক এন্ট্রি</h3>
@@ -331,6 +374,35 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
                 onChange={(e) => setNewMrp(e.target.value)}
               />
             </label>
+            <label className={labelCls}>
+              অন্য নামে খুঁজলে (কমা দিয়ে)
+              <input
+                className={inputCls}
+                placeholder="nepa, paracitamol"
+                value={newAliases}
+                onChange={(e) => setNewAliases(e.target.value)}
+              />
+            </label>
+            <label className={labelCls}>
+              স্টক কম সতর্কতা (পিস)
+              <input
+                type="number"
+                min="0"
+                className={inputCls}
+                placeholder="20"
+                value={newThreshold}
+                onChange={(e) => setNewThreshold(e.target.value)}
+              />
+            </label>
+            <label className="flex min-h-12 items-center gap-2 font-bold">
+              <input
+                type="checkbox"
+                className="h-6 w-6"
+                checked={newAntibiotic}
+                onChange={(e) => setNewAntibiotic(e.target.checked)}
+              />
+              অ্যান্টিবায়োটিক
+            </label>
             <button
               type="button"
               onClick={submitProduct}
@@ -421,6 +493,17 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
                     ) : null}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditProductId(entry.product.id);
+                    setEditBatchId(entry.batch.id);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="mt-3 mr-2 min-h-12 rounded-xl border border-accent bg-card px-4 font-bold text-accentdark"
+                >
+                  দাম/পরিমাণ ঠিক করুন
+                </button>
                 {action === "quarantine" ? (
                   <button
                     type="button"
@@ -503,7 +586,11 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
             <button
               key={row.product.id}
               type="button"
-              onClick={() => setSelectedId(row.product.id)}
+              onClick={() => {
+                setSelectedId(row.product.id);
+                setEditProductId(row.product.id);
+                setEditBatchId(undefined);
+              }}
               className="flex w-full flex-col justify-between gap-3 rounded-2xl border border-line bg-card p-4 text-left sm:flex-row sm:items-center"
             >
               <div>
@@ -555,9 +642,20 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
             </button>
           ))}
           {visibleRows && visibleRows.length === 0 ? (
-            <p className="rounded-2xl bg-card p-6 text-center font-bold">
-              ওষুধ পাওয়া যায়নি
-            </p>
+            <div className="rounded-2xl bg-card p-6 text-center">
+              <p className="font-bold">ওষুধ পাওয়া যায়নি</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewName(query.trim());
+                  setShowAdd(true);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="mt-3 min-h-12 rounded-xl bg-accent px-5 font-bold text-white"
+              >
+                এই নামে নতুন ওষুধ যোগ করুন
+              </button>
+            </div>
           ) : null}
           {!rows ? (
             <p className="rounded-2xl bg-card p-6 text-center font-bold">

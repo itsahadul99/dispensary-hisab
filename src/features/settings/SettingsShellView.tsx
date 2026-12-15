@@ -30,7 +30,13 @@ const btnCls =
   "min-h-12 rounded-xl px-5 font-bold transition-colors active:scale-[0.98] disabled:opacity-40";
 const cardCls = "space-y-3 rounded-2xl border border-line bg-card p-4";
 
-export function SettingsShellView({ onBack }: { onBack: () => void }) {
+export function SettingsShellView({
+  onBack,
+  onNavigate,
+}: {
+  onBack: () => void;
+  onNavigate?: (screen: "stock", detail?: string) => void;
+}) {
   const [message, setMessage] = useState("");
   const [errorText, setErrorText] = useState("");
   const [pendingRestore, setPendingRestore] = useState<BackupFile | null>(null);
@@ -318,11 +324,20 @@ export function SettingsShellView({ onBack }: { onBack: () => void }) {
 
         <section className={cardCls}>
           <h3 className="text-lg font-bold">ডাটা</h3>
-          <p className="font-bold">
-            ওষুধ: {counts?.productCount ?? 0} টি • স্টক কম:{" "}
-            {counts?.lowStockCount ?? 0} টি • মেয়াদ সতর্কতা:{" "}
-            {counts?.nearExpiryCount ?? 0} টি
-          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => onNavigate?.("stock")}
+              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
+              ওষুধ: {counts?.productCount ?? 0} টি
+            </button>
+            <button type="button" onClick={() => onNavigate?.("stock", "low")}
+              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
+              স্টক কম: {counts?.lowStockCount ?? 0} টি
+            </button>
+            <button type="button" onClick={() => onNavigate?.("stock", "near_expiry")}
+              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
+              মেয়াদ সতর্কতা: {counts?.nearExpiryCount ?? 0} টি
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => void removeDemo()}

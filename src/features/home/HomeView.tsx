@@ -12,15 +12,17 @@ import {
 import { BigActionTile } from "../../components/BigActionTile";
 import { formatTaka } from "../../domain/money";
 import { getHomeCounts } from "../../db/repositories";
+import { getTodaySummary } from "../../db/historyService";
 import { useLiveData } from "../../db/useLiveData";
 import type { AppScreen } from "../../domain/types";
 
 interface HomeViewProps {
-  onNavigate: (screen: AppScreen) => void;
+  onNavigate: (screen: AppScreen, detail?: string) => void;
 }
 
 export function HomeView({ onNavigate }: HomeViewProps) {
   const { data: counts } = useLiveData(() => getHomeCounts());
+  const { data: today } = useLiveData(() => getTodaySummary());
   return (
     <div className="space-y-6">
       {/* Four primary big buttons per Section 4.1 & Section 6 */}
@@ -68,30 +70,58 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           আজকের সংক্ষিপ্ত হিসাব
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-xl border border-line bg-card p-4 ">
+          <button
+            type="button"
+            onClick={() => onNavigate("reports", "sales")}
+            className="rounded-xl border border-line bg-card p-4 text-left"
+          >
             <p className="text-base font-medium text-ink3">আজকের নগদ বিক্রি</p>
             <p className="mt-1 text-3xl font-bold text-ink tabular-nums">
-              {formatTaka(0)}
+              {formatTaka(today?.cashSalesPaisa ?? 0)}
             </p>
-          </div>
-          <div className="rounded-xl border border-line bg-card p-4 ">
+            <p className="text-base font-semibold text-accentdark">
+              {today?.saleCount ?? 0}টি বিক্রি — বিস্তারিত দেখুন
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("cash")}
+            className="rounded-xl border border-line bg-card p-4 text-left"
+          >
             <p className="text-base font-medium text-ink3">ড্রয়ারে থাকার কথা</p>
             <p className="mt-1 text-3xl font-bold text-accentdark tabular-nums">
-              {formatTaka(0)}
+              {formatTaka(today?.expectedCashPaisa ?? 0)}
             </p>
-          </div>
-          <div className="rounded-xl border border-line bg-card p-4 ">
+            <p className="text-base font-semibold text-accentdark">
+              আজকের হিসাব দেখুন
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("suppliers")}
+            className="rounded-xl border border-line bg-card p-4 text-left"
+          >
             <p className="text-base font-medium text-ink3">সরবরাহকারী বাকি</p>
             <p className="mt-1 text-3xl font-bold text-warnink tabular-nums">
               {formatTaka(counts?.supplierDueTotalPaisa ?? 0)}
             </p>
-          </div>
-          <div className="rounded-xl border border-line bg-card p-4 ">
+            <p className="text-base font-semibold text-accentdark">
+              {counts?.supplierDueCount ?? 0} জনের বাকি — বিস্তারিত দেখুন
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("reports", "sales")}
+            className="rounded-xl border border-line bg-card p-4 text-left"
+          >
             <p className="text-base font-medium text-ink3">আজকের আনুমানিক লাভ</p>
             <p className="mt-1 text-3xl font-bold text-accentdark tabular-nums">
-              {formatTaka(0)}
+              {formatTaka(today?.profitPaisa ?? 0)}
             </p>
-          </div>
+            <p className="text-base font-semibold text-accentdark">
+              কোন বিক্রিতে কত — বিস্তারিত দেখুন
+            </p>
+          </button>
         </div>
       </section>
 
@@ -108,7 +138,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => onNavigate("stock")}
+              onClick={() => onNavigate("stock", "near_expiry")}
               className="flex min-h-12 items-center justify-between rounded-xl bg-raised px-4 py-3 text-left transition-colors hover:bg-raised"
             >
               <span className="text-base font-semibold text-ink">
@@ -120,7 +150,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             </button>
             <button
               type="button"
-              onClick={() => onNavigate("stock")}
+              onClick={() => onNavigate("stock", "low")}
               className="flex min-h-12 items-center justify-between rounded-xl bg-raised px-4 py-3 text-left transition-colors hover:bg-raised"
             >
               <span className="text-base font-semibold text-ink">
@@ -188,16 +218,20 @@ export function HomeView({ onNavigate }: HomeViewProps) {
         </div>
       </section>
 
-      <div className="flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-3 text-base text-ink2">
+      <button
+        type="button"
+        onClick={() => onNavigate("stock")}
+        className="flex w-full items-center gap-2 rounded-xl border border-line bg-card px-4 py-3 text-left text-base text-ink2"
+      >
         <ClipboardList
           className="h-4 w-4 shrink-0 text-accentdark"
           aria-hidden="true"
         />
         <span>
           ওষুধ {counts?.productCount ?? 0} টি, স্টক মূল্য{" "}
-          {formatTaka(counts?.stockValueCostPaisa ?? 0)}।
+          {formatTaka(counts?.stockValueCostPaisa ?? 0)}। স্টক দেখতে ট্যাপ করুন।
         </span>
-      </div>
+      </button>
     </div>
   );
 }

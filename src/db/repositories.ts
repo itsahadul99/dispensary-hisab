@@ -1,8 +1,8 @@
-import { evaluateExpiry } from '../domain/expiry';
-import { searchProducts } from '../domain/search';
-import type { Batch, Product } from '../domain/types';
-import { formatStockDisplay } from '../domain/units';
-import { db, getDeviceId, newId, type DispensaryDb } from './database';
+import { evaluateExpiry } from "../domain/expiry";
+import { searchProducts } from "../domain/search";
+import type { Batch, Product } from "../domain/types";
+import { formatStockDisplay } from "../domain/units";
+import { db, getDeviceId, newId, type DispensaryDb } from "./database";
 
 export interface StockRow {
   product: Product;
@@ -11,32 +11,65 @@ export interface StockRow {
   looseBaseUnits: number;
   stockLabel: string;
   nearestExpiry: string | null;
-  expirySeverity: ReturnType<typeof evaluateExpiry>['severity'] | 'unknown';
+  expirySeverity: ReturnType<typeof evaluateExpiry>["severity"] | "unknown";
   isLowStock: boolean;
   stockValueCostPaisa: number;
 }
 
-export async function listStockRows(database: DispensaryDb = db, query = ''): Promise<StockRow[]> {
-  const [products, batches] = await Promise.all([database.products.toArray(), database.batches.toArray()]);
+export async function listStockRows(
+  database: DispensaryDb = db,
+  query = "",
+): Promise<StockRow[]> {
+  const [products, batches] = await Promise.all([
+    database.products.toArray(),
+    database.batches.toArray(),
+  ]);
   const stockMap = new Map<string, number>();
   for (const b of batches) {
-    if (b.status === 'active') stockMap.set(b.productId, (stockMap.get(b.productId) ?? 0) + b.quantityBaseUnits);
+    if (b.status === "active")
+      stockMap.set(
+        b.productId,
+        (stockMap.get(b.productId) ?? 0) + b.quantityBaseUnits,
+      );
   }
   const ordered = searchProducts(products, query, stockMap, 500);
   return ordered.map((product) => {
-    const own = batches.filter((b) => b.productId === product.id && b.quantityBaseUnits > 0)
-      .sort((a, b) => (a.expiryYearMonth || '9999-12').localeCompare(b.expiryYearMonth || '9999-12'));
-    const active = own.filter((b) => b.status === 'active');
+    const own = batches
+      .filter((b) => b.productId === product.id && b.quantityBaseUnits > 0)
+      .sort((a, b) =>
+        (a.expiryYearMonth || "9999-12").localeCompare(
+          b.expiryYearMonth || "9999-12",
+        ),
+      );
+    const active = own.filter((b) => b.status === "active");
     const total = active.reduce((s, b) => s + b.quantityBaseUnits, 0);
-    const loose = active.reduce((s, b) => s + Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits), 0);
-    const nearest = active.find((b) => b.expiryYearMonth)?.expiryYearMonth ?? null;
+    const loose = active.reduce(
+      (s, b) => s + Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits),
+      0,
+    );
+    const nearest =
+      active.find((b) => b.expiryYearMonth)?.expiryYearMonth ?? null;
     return {
-      product, batches: own, totalBaseUnits: total, looseBaseUnits: loose,
-      stockLabel: formatStockDisplay(total, loose, product.piecesPerStrip, product.baseUnit).label,
+      product,
+      batches: own,
+      totalBaseUnits: total,
+      looseBaseUnits: loose,
+      stockLabel: formatStockDisplay(
+        total,
+        loose,
+        product.piecesPerStrip,
+        product.baseUnit,
+      ).label,
       nearestExpiry: nearest,
-      expirySeverity: nearest ? evaluateExpiry(nearest).severity : 'unknown',
+      expirySeverity: nearest ? evaluateExpiry(nearest).severity : "unknown",
       isLowStock: total <= product.lowStockThresholdBaseUnits,
-      stockValueCostPaisa: active.reduce((s, b) => s + (b.totalCostRemainingPaisa ?? ((b.costPerBaseUnitPaisa ?? 0) * b.quantityBaseUnits)), 0),
+      stockValueCostPaisa: active.reduce(
+        (s, b) =>
+          s +
+          (b.totalCostRemainingPaisa ??
+            (b.costPerBaseUnitPaisa ?? 0) * b.quantityBaseUnits),
+        0,
+      ),
     };
   });
 }
@@ -52,83 +85,146 @@ export interface OpeningStockInput {
   totalCostPaisa?: number | null;
 }
 
-export async function addOpeningStock(input: OpeningStockInput, database: DispensaryDb = db): Promise<Batch> {
+export async function addOpeningStock(
+  input: OpeningStockInput,
+  database: DispensaryDb = db,
+): Promise<Batch> {
   const product = await database.products.get(input.productId);
-  if (!product) throw new Error('ওষুধ পাওয়া যায়নি');
+  if (!product) throw new Error("ওষুধ পাওয়া যায়নি");
   const isStripItem = product.piecesPerStrip > 1;
   const quantity = isStripItem
     ? input.sealedStrips * product.piecesPerStrip + input.looseUnits
     : input.baseQuantity;
   const loose = isStripItem ? input.looseUnits : 0;
-  if (!Number.isInteger(quantity) || quantity <= 0) throw new Error('পরিমাণ সঠিক নয়');
-  if (input.expiryYearMonth && !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.expiryYearMonth)) {
-    throw new Error('মেয়াদ YYYY-MM আকারে দিন');
+  if (!Number.isInteger(quantity) || quantity <= 0)
+    throw new Error("পরিমাণ সঠিক নয়");
+  if (
+    input.expiryYearMonth &&
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.expiryYearMonth)
+  ) {
+    throw new Error("মেয়াদ YYYY-MM আকারে দিন");
   }
   const now = new Date().toISOString();
   const batch: Batch = {
-    id: newId('batch'), productId: product.id, supplierId: null,
+    id: newId("batch"),
+    productId: product.id,
+    supplierId: null,
     batchNumber: input.batchNumber?.trim() || null,
     expiryYearMonth: input.expiryYearMonth,
     mrpPerStripPaisa: input.mrpPerStripPaisa ?? product.defaultMrpPerStripPaisa,
     mrpPerBaseUnitPaisa: product.defaultMrpPerBaseUnitPaisa,
-    costPerBaseUnitPaisa: input.totalCostPaisa != null ? Math.round(input.totalCostPaisa / quantity) : null,
+    costPerBaseUnitPaisa:
+      input.totalCostPaisa != null
+        ? Math.round(input.totalCostPaisa / quantity)
+        : null,
     totalCostRemainingPaisa: input.totalCostPaisa ?? null,
-    originalQuantityBaseUnits: quantity, quantityBaseUnits: quantity, looseQuantityBaseUnits: loose,
-    status: input.expiryYearMonth ? 'active' : 'quarantined',
-    purchaseId: null, isDemo: false, createdAt: now, updatedAt: now,
+    originalQuantityBaseUnits: quantity,
+    quantityBaseUnits: quantity,
+    looseQuantityBaseUnits: loose,
+    status: input.expiryYearMonth ? "active" : "quarantined",
+    purchaseId: null,
+    isDemo: false,
+    createdAt: now,
+    updatedAt: now,
   };
   const deviceId = await getDeviceId(database);
-  await database.transaction('rw', database.batches, database.stockMovements, async () => {
-    await database.batches.add(batch);
-    await database.stockMovements.add({
-      id: newId('movement'), productId: product.id, batchId: batch.id,
-      movementType: 'opening_stock', quantityChangeBaseUnits: quantity, looseQuantityChange: loose,
-      referenceType: 'opening_stock', referenceId: batch.id,
-      reason: input.expiryYearMonth ? null : 'মেয়াদ জানা নাই', deviceId, createdAt: now,
-    });
-  });
+  await database.transaction(
+    "rw",
+    database.batches,
+    database.stockMovements,
+    async () => {
+      await database.batches.add(batch);
+      await database.stockMovements.add({
+        id: newId("movement"),
+        productId: product.id,
+        batchId: batch.id,
+        movementType: "opening_stock",
+        quantityChangeBaseUnits: quantity,
+        looseQuantityChange: loose,
+        referenceType: "opening_stock",
+        referenceId: batch.id,
+        reason: input.expiryYearMonth ? null : "মেয়াদ জানা নাই",
+        deviceId,
+        createdAt: now,
+      });
+    },
+  );
   return batch;
 }
 
 export interface NewProductInput {
-  brandName: string; genericName: string; strength: string; dosageForm: string; company: string;
-  piecesPerStrip: number; stripsPerBox: number; mrpPerStripPaisa: number | null; mrpPerBaseUnitPaisa: number;
+  brandName: string;
+  genericName: string;
+  strength: string;
+  dosageForm: string;
+  company: string;
+  piecesPerStrip: number;
+  stripsPerBox: number;
+  mrpPerStripPaisa: number | null;
+  mrpPerBaseUnitPaisa: number;
   aliases: string[];
+  lowStockThresholdBaseUnits?: number;
+  isAntibiotic?: boolean;
+  isPrescriptionOnly?: boolean;
 }
 
-export async function addProduct(input: NewProductInput, database: DispensaryDb = db): Promise<Product> {
-  if (!input.brandName.trim()) throw new Error('ওষুধের নাম দিন');
+export async function addProduct(
+  input: NewProductInput,
+  database: DispensaryDb = db,
+): Promise<Product> {
+  if (!input.brandName.trim()) throw new Error("ওষুধের নাম দিন");
   const all = await database.products.toArray();
-  const duplicate = all.some((p) =>
-    p.brandName.toLowerCase() === input.brandName.trim().toLowerCase() &&
-    p.strength.toLowerCase() === input.strength.trim().toLowerCase() &&
-    p.dosageForm.toLowerCase() === input.dosageForm.trim().toLowerCase() &&
-    p.company.toLowerCase() === input.company.trim().toLowerCase());
-  if (duplicate) throw new Error('একই ওষুধ আগেই আছে');
+  const duplicate = all.some(
+    (p) =>
+      p.brandName.toLowerCase() === input.brandName.trim().toLowerCase() &&
+      p.strength.toLowerCase() === input.strength.trim().toLowerCase() &&
+      p.dosageForm.toLowerCase() === input.dosageForm.trim().toLowerCase() &&
+      p.company.toLowerCase() === input.company.trim().toLowerCase(),
+  );
+  if (duplicate) throw new Error("একই ওষুধ আগেই আছে");
   const now = new Date().toISOString();
   const product: Product = {
-    id: newId('product'), brandName: input.brandName.trim(), genericName: input.genericName.trim(),
-    strength: input.strength.trim(), dosageForm: input.dosageForm.trim() || 'Tablet',
-    company: input.company.trim(), baseUnit: input.piecesPerStrip > 1 ? 'piece' : 'bottle',
-    piecesPerStrip: Math.max(1, input.piecesPerStrip), stripsPerBox: Math.max(1, input.stripsPerBox),
-    defaultMrpPerStripPaisa: input.mrpPerStripPaisa, defaultMrpPerBaseUnitPaisa: input.mrpPerBaseUnitPaisa,
-    lowStockThresholdBaseUnits: input.piecesPerStrip > 1 ? 20 : 5,
-    isAntibiotic: false, isPrescriptionOnly: false, isControlled: false, storageType: 'normal',
-    aliases: input.aliases, barcode: null, isActive: true, isDemo: false, createdAt: now, updatedAt: now,
+    id: newId("product"),
+    brandName: input.brandName.trim(),
+    genericName: input.genericName.trim(),
+    strength: input.strength.trim(),
+    dosageForm: input.dosageForm.trim() || "Tablet",
+    company: input.company.trim(),
+    baseUnit: input.piecesPerStrip > 1 ? "piece" : "bottle",
+    piecesPerStrip: Math.max(1, input.piecesPerStrip),
+    stripsPerBox: Math.max(1, input.stripsPerBox),
+    defaultMrpPerStripPaisa: input.mrpPerStripPaisa,
+    defaultMrpPerBaseUnitPaisa: input.mrpPerBaseUnitPaisa,
+    lowStockThresholdBaseUnits:
+      input.lowStockThresholdBaseUnits ??
+      (input.piecesPerStrip > 1 ? 20 : 5),
+    isAntibiotic: input.isAntibiotic ?? false,
+    isPrescriptionOnly: input.isPrescriptionOnly ?? false,
+    isControlled: false,
+    storageType: "normal",
+    aliases: input.aliases,
+    barcode: null,
+    isActive: true,
+    isDemo: false,
+    createdAt: now,
+    updatedAt: now,
   };
   await database.products.add(product);
   return product;
 }
 
 export async function getHomeCounts(database: DispensaryDb = db) {
-  const [rows, suppliers, supplierLedger, pendingPurchases] = await Promise.all([
-    listStockRows(database),
-    database.suppliers.toArray(),
-    database.supplierLedger.toArray(),
-    database.purchases.where('status').equals('pending_entry').toArray(),
-  ]);
+  const [rows, suppliers, supplierLedger, pendingPurchases] = await Promise.all(
+    [
+      listStockRows(database),
+      database.suppliers.toArray(),
+      database.supplierLedger.toArray(),
+      database.purchases.where("status").equals("pending_entry").toArray(),
+    ],
+  );
   const balanceBySupplier = new Map<string, number>();
-  for (const supplier of suppliers) balanceBySupplier.set(supplier.id, supplier.openingDuePaisa);
+  for (const supplier of suppliers)
+    balanceBySupplier.set(supplier.id, supplier.openingDuePaisa);
   for (const entry of supplierLedger) {
     balanceBySupplier.set(
       entry.supplierId,
@@ -139,8 +235,15 @@ export async function getHomeCounts(database: DispensaryDb = db) {
   return {
     productCount: rows.length,
     lowStockCount: rows.filter((r) => r.isLowStock).length,
-    nearExpiryCount: rows.filter((r) => r.expirySeverity === 'critical_30' || r.expirySeverity === 'warning_90' || r.expirySeverity === 'expired').length,
-    pendingFixCount: rows.filter((r) => r.batches.some((b) => b.status === 'quarantined')).length,
+    nearExpiryCount: rows.filter(
+      (r) =>
+        r.expirySeverity === "critical_30" ||
+        r.expirySeverity === "warning_90" ||
+        r.expirySeverity === "expired",
+    ).length,
+    pendingFixCount: rows.filter((r) =>
+      r.batches.some((b) => b.status === "quarantined"),
+    ).length,
     stockValueCostPaisa: rows.reduce((s, r) => s + r.stockValueCostPaisa, 0),
     supplierDueTotalPaisa: dueBalances.reduce((s, b) => s + b, 0),
     supplierDueCount: dueBalances.length,

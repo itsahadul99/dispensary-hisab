@@ -8,8 +8,8 @@ import {
   type PurchaseSourceType,
   type ShoppingListEntry,
   type SupplierBalanceRow,
-} from '../domain/purchasePlan';
-import type { Batch } from '../domain/types';
+} from "../domain/purchasePlan";
+import type { Batch } from "../domain/types";
 import {
   db,
   getDeviceId,
@@ -20,8 +20,8 @@ import {
   type ShoppingListItemRecord,
   type SupplierLedgerRecord,
   type SupplierRecord,
-} from './database';
-import { businessDateOf } from './saleService';
+} from "./database";
+import { businessDateOf } from "./saleService";
 
 export class PurchaseError extends Error {
   reason: string;
@@ -63,16 +63,19 @@ async function resolveSupplier(
 ): Promise<SupplierRecord | null> {
   if (input.supplierId) {
     const supplier = await database.suppliers.get(input.supplierId);
-    if (!supplier) throw new PurchaseError('SUPPLIER_NOT_FOUND', 'সরবরাহকারী পাওয়া যায়নি');
+    if (!supplier)
+      throw new PurchaseError("SUPPLIER_NOT_FOUND", "সরবরাহকারী পাওয়া যায়নি");
     return supplier;
   }
   const name = input.newSupplierName?.trim();
   if (!name) return null;
   const all = await database.suppliers.toArray();
-  const existing = all.find((s) => s.name.trim().toLowerCase() === name.toLowerCase());
+  const existing = all.find(
+    (s) => s.name.trim().toLowerCase() === name.toLowerCase(),
+  );
   if (existing) return existing;
   const supplier: SupplierRecord = {
-    id: newId('supplier'),
+    id: newId("supplier"),
     name,
     phone: null,
     company: null,
@@ -94,7 +97,7 @@ async function persistPurchaseLines(
   const items: PurchaseItemRecord[] = [];
   for (const item of plan.items) {
     const batch: Batch = {
-      id: newId('batch'),
+      id: newId("batch"),
       productId: item.productId,
       supplierId: purchase.supplierId,
       batchNumber: item.batchNumber,
@@ -106,7 +109,7 @@ async function persistPurchaseLines(
       originalQuantityBaseUnits: item.totalBaseUnits,
       quantityBaseUnits: item.totalBaseUnits,
       looseQuantityBaseUnits: item.looseBaseUnits,
-      status: 'active',
+      status: "active",
       purchaseId: purchase.id,
       isDemo: false,
       createdAt: nowIso,
@@ -114,7 +117,7 @@ async function persistPurchaseLines(
     };
     await database.batches.add(batch);
     const record: PurchaseItemRecord = {
-      id: newId('purchase-item'),
+      id: newId("purchase-item"),
       purchaseId: purchase.id,
       productId: item.productId,
       batchId: batch.id,
@@ -126,13 +129,13 @@ async function persistPurchaseLines(
     };
     items.push(record);
     await database.stockMovements.add({
-      id: newId('movement'),
+      id: newId("movement"),
       productId: item.productId,
       batchId: batch.id,
-      movementType: 'purchase',
+      movementType: "purchase",
       quantityChangeBaseUnits: item.totalBaseUnits,
       looseQuantityChange: item.looseBaseUnits,
-      referenceType: 'purchase',
+      referenceType: "purchase",
       referenceId: purchase.id,
       reason: item.freeBaseUnits > 0 ? `বোনাস ${item.freeBaseUnits}` : null,
       deviceId,
@@ -153,28 +156,43 @@ export async function completePurchase(
   const businessDate = businessDateOf(now);
 
   return database.transaction(
-    'rw',
+    "rw",
     [
-      database.products, database.suppliers, database.purchases,
-      database.purchaseItems, database.batches, database.stockMovements,
-      database.cashLedger, database.supplierLedger, database.shoppingListItems,
+      database.products,
+      database.suppliers,
+      database.purchases,
+      database.purchaseItems,
+      database.batches,
+      database.stockMovements,
+      database.cashLedger,
+      database.supplierLedger,
+      database.shoppingListItems,
     ],
     async () => {
       const dup = await database.purchases.get(input.purchaseId);
       if (dup) {
-        const items = await database.purchaseItems.where('purchaseId').equals(dup.id).toArray();
+        const items = await database.purchaseItems
+          .where("purchaseId")
+          .equals(dup.id)
+          .toArray();
         // Rebuild a minimal plan view for the caller; nothing is written twice.
         const plan: PurchasePlan = {
           sourceType: dup.sourceType,
           supplierId: dup.supplierId,
-          status: dup.status === 'pending_entry' ? 'pending_entry' : 'completed',
+          status:
+            dup.status === "pending_entry" ? "pending_entry" : "completed",
           items: [],
-          lineCostTotalPaisa: items.reduce((s, i) => s + i.lineTotalCostPaisa, 0),
+          lineCostTotalPaisa: items.reduce(
+            (s, i) => s + i.lineTotalCostPaisa,
+            0,
+          ),
           totalBillPaisa: dup.totalBillPaisa,
           cashPaidPaisa: dup.cashPaidPaisa,
           duePaisa: dup.duePaisa,
           transportExpensePaisa: dup.transportExpensePaisa,
-          drawerCashChangePaisa: -(dup.cashPaidPaisa + dup.transportExpensePaisa),
+          drawerCashChangePaisa: -(
+            dup.cashPaidPaisa + dup.transportExpensePaisa
+          ),
           supplierBalanceChangePaisa: dup.duePaisa,
           totalStockBaseUnitsAdded: 0,
           warningsBangla: [],
@@ -194,7 +212,8 @@ export async function completePurchase(
         pendingEntry: input.pendingEntry,
         asOfDate: now,
       });
-      if (!result.ok) throw new PurchaseError(result.reason, result.messageBangla);
+      if (!result.ok)
+        throw new PurchaseError(result.reason, result.messageBangla);
       const plan = result.plan;
 
       const purchase: PurchaseRecord = {
@@ -214,18 +233,25 @@ export async function completePurchase(
         updatedAt: nowIso,
       };
       await database.purchases.add(purchase);
-      const items = plan.status === 'completed'
-        ? await persistPurchaseLines(purchase, plan, database, deviceId, nowIso)
-        : [];
+      const items =
+        plan.status === "completed"
+          ? await persistPurchaseLines(
+              purchase,
+              plan,
+              database,
+              deviceId,
+              nowIso,
+            )
+          : [];
 
       if (plan.cashPaidPaisa > 0) {
         await database.cashLedger.add({
-          id: newId('cash'),
-          type: 'supplier_payment',
+          id: newId("cash"),
+          type: "supplier_payment",
           amountPaisa: -plan.cashPaidPaisa,
-          referenceType: 'purchase',
+          referenceType: "purchase",
           referenceId: purchase.id,
-          note: supplier ? `কেনা: ${supplier.name}` : 'কেনা',
+          note: supplier ? `কেনা: ${supplier.name}` : "কেনা",
           deviceId,
           createdAt: nowIso,
           businessDate,
@@ -233,12 +259,12 @@ export async function completePurchase(
       }
       if (plan.transportExpensePaisa > 0) {
         await database.cashLedger.add({
-          id: newId('cash'),
-          type: 'shop_expense',
+          id: newId("cash"),
+          type: "shop_expense",
           amountPaisa: -plan.transportExpensePaisa,
-          referenceType: 'purchase_transport',
+          referenceType: "purchase_transport",
           referenceId: purchase.id,
-          note: 'যাতায়াত খরচ',
+          note: "যাতায়াত খরচ",
           deviceId,
           createdAt: nowIso,
           businessDate,
@@ -246,13 +272,13 @@ export async function completePurchase(
       }
       if (supplier && plan.duePaisa !== 0) {
         await database.supplierLedger.add({
-          id: newId('supplier-ledger'),
+          id: newId("supplier-ledger"),
           supplierId: supplier.id,
-          type: 'purchase_due',
+          type: "purchase_due",
           balanceDeltaPaisa: plan.duePaisa,
-          referenceType: 'purchase',
+          referenceType: "purchase",
           referenceId: purchase.id,
-          note: plan.status === 'pending_entry' ? 'কেনা এন্ট্রি বাকি' : null,
+          note: plan.status === "pending_entry" ? "কেনা এন্ট্রি বাকি" : null,
           businessDate,
           deviceId,
           createdAt: nowIso,
@@ -261,9 +287,11 @@ export async function completePurchase(
       }
       for (const itemId of input.boughtShoppingItemIds ?? []) {
         const shoppingItem = await database.shoppingListItems.get(itemId);
-        if (shoppingItem && shoppingItem.status === 'open') {
+        if (shoppingItem && shoppingItem.status === "open") {
           await database.shoppingListItems.put({
-            ...shoppingItem, status: 'bought', updatedAt: nowIso,
+            ...shoppingItem,
+            status: "bought",
+            updatedAt: nowIso,
           });
         }
       }
@@ -294,17 +322,24 @@ export async function completePendingPurchase(
   const businessDate = businessDateOf(now);
 
   return database.transaction(
-    'rw',
+    "rw",
     [
-      database.products, database.suppliers, database.purchases,
-      database.purchaseItems, database.batches, database.stockMovements,
-      database.cashLedger, database.supplierLedger, database.shoppingListItems,
+      database.products,
+      database.suppliers,
+      database.purchases,
+      database.purchaseItems,
+      database.batches,
+      database.stockMovements,
+      database.cashLedger,
+      database.supplierLedger,
+      database.shoppingListItems,
     ],
     async () => {
       const purchase = await database.purchases.get(input.purchaseId);
-      if (!purchase) throw new PurchaseError('PURCHASE_NOT_FOUND', 'কেনা পাওয়া যায়নি');
-      if (purchase.status !== 'pending_entry') {
-        throw new PurchaseError('NOT_PENDING', 'এই কেনা আগেই সম্পূর্ণ');
+      if (!purchase)
+        throw new PurchaseError("PURCHASE_NOT_FOUND", "কেনা পাওয়া যায়নি");
+      if (purchase.status !== "pending_entry") {
+        throw new PurchaseError("NOT_PENDING", "এই কেনা আগেই সম্পূর্ণ");
       }
       const totalBillPaisa = input.totalBillPaisa ?? purchase.totalBillPaisa;
       const cashPaidPaisa = input.cashPaidPaisa ?? purchase.cashPaidPaisa;
@@ -318,7 +353,8 @@ export async function completePendingPurchase(
         invoiceNumber: input.invoiceNumber ?? purchase.invoiceNumber,
         asOfDate: now,
       });
-      if (!result.ok) throw new PurchaseError(result.reason, result.messageBangla);
+      if (!result.ok)
+        throw new PurchaseError(result.reason, result.messageBangla);
       const plan = result.plan;
 
       const updated: PurchaseRecord = {
@@ -327,36 +363,54 @@ export async function completePendingPurchase(
         cashPaidPaisa: plan.cashPaidPaisa,
         duePaisa: plan.duePaisa,
         invoiceNumber: input.invoiceNumber?.trim() || purchase.invoiceNumber,
-        status: 'completed',
+        status: "completed",
         updatedAt: nowIso,
       };
       await database.purchases.put(updated);
-      const items = await persistPurchaseLines(updated, plan, database, deviceId, nowIso);
+      const items = await persistPurchaseLines(
+        updated,
+        plan,
+        database,
+        deviceId,
+        nowIso,
+      );
 
       const cashDelta = plan.cashPaidPaisa - purchase.cashPaidPaisa;
       if (cashDelta > 0) {
         await database.cashLedger.add({
-          id: newId('cash'), type: 'supplier_payment', amountPaisa: -cashDelta,
-          referenceType: 'purchase_correction', referenceId: purchase.id,
-          note: 'কেনা সংশোধন', deviceId, createdAt: nowIso, businessDate,
+          id: newId("cash"),
+          type: "supplier_payment",
+          amountPaisa: -cashDelta,
+          referenceType: "purchase_correction",
+          referenceId: purchase.id,
+          note: "কেনা সংশোধন",
+          deviceId,
+          createdAt: nowIso,
+          businessDate,
         });
       } else if (cashDelta < 0) {
         await database.cashLedger.add({
-          id: newId('cash'), type: 'supplier_cash_return', amountPaisa: -cashDelta,
-          referenceType: 'purchase_correction', referenceId: purchase.id,
-          note: 'কেনা সংশোধন ফেরত', deviceId, createdAt: nowIso, businessDate,
+          id: newId("cash"),
+          type: "supplier_cash_return",
+          amountPaisa: -cashDelta,
+          referenceType: "purchase_correction",
+          referenceId: purchase.id,
+          note: "কেনা সংশোধন ফেরত",
+          deviceId,
+          createdAt: nowIso,
+          businessDate,
         });
       }
       const dueDelta = plan.duePaisa - purchase.duePaisa;
       if (purchase.supplierId && dueDelta !== 0) {
         await database.supplierLedger.add({
-          id: newId('supplier-ledger'),
+          id: newId("supplier-ledger"),
           supplierId: purchase.supplierId,
-          type: 'adjustment',
+          type: "adjustment",
           balanceDeltaPaisa: dueDelta,
-          referenceType: 'purchase_correction',
+          referenceType: "purchase_correction",
           referenceId: purchase.id,
-          note: 'কেনা এন্ট্রি সম্পূর্ণ',
+          note: "কেনা এন্ট্রি সম্পূর্ণ",
           businessDate,
           deviceId,
           createdAt: nowIso,
@@ -364,9 +418,11 @@ export async function completePendingPurchase(
       }
       for (const itemId of input.boughtShoppingItemIds ?? []) {
         const shoppingItem = await database.shoppingListItems.get(itemId);
-        if (shoppingItem && shoppingItem.status === 'open') {
+        if (shoppingItem && shoppingItem.status === "open") {
           await database.shoppingListItems.put({
-            ...shoppingItem, status: 'bought', updatedAt: nowIso,
+            ...shoppingItem,
+            status: "bought",
+            updatedAt: nowIso,
           });
         }
       }
@@ -378,7 +434,10 @@ export async function completePendingPurchase(
 export async function listPendingPurchases(
   database: DispensaryDb = db,
 ): Promise<PurchaseRecord[]> {
-  const pending = await database.purchases.where('status').equals('pending_entry').toArray();
+  const pending = await database.purchases
+    .where("status")
+    .equals("pending_entry")
+    .toArray();
   return pending.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -387,9 +446,14 @@ export async function addSupplier(
   database: DispensaryDb = db,
 ): Promise<SupplierRecord> {
   const nowIso = new Date().toISOString();
-  return database.transaction('rw', database.suppliers, async () => {
-    const supplier = await resolveSupplier({ newSupplierName: name }, database, nowIso);
-    if (!supplier) throw new PurchaseError('SUPPLIER_NAME_REQUIRED', 'সরবরাহকারীর নাম দিন');
+  return database.transaction("rw", database.suppliers, async () => {
+    const supplier = await resolveSupplier(
+      { newSupplierName: name },
+      database,
+      nowIso,
+    );
+    if (!supplier)
+      throw new PurchaseError("SUPPLIER_NAME_REQUIRED", "সরবরাহকারীর নাম দিন");
     return supplier;
   });
 }
@@ -424,35 +488,49 @@ export interface SupplierPaymentInput {
 export async function recordSupplierPayment(
   input: SupplierPaymentInput,
   database: DispensaryDb = db,
-): Promise<{ ledger: SupplierLedgerRecord; balanceAfterPaisa: number; alreadyExisted: boolean }> {
+): Promise<{
+  ledger: SupplierLedgerRecord;
+  balanceAfterPaisa: number;
+  alreadyExisted: boolean;
+}> {
   const deviceId = await getDeviceId(database);
   const now = input.asOfDate ?? new Date();
   const nowIso = now.toISOString();
   const businessDate = businessDateOf(now);
 
   return database.transaction(
-    'rw',
+    "rw",
     [database.suppliers, database.supplierLedger, database.cashLedger],
     async () => {
       const existing = await database.supplierLedger.get(input.paymentId);
       const balances = await listSupplierBalances(database);
       if (existing) {
         const row = balances.find((b) => b.supplierId === existing.supplierId);
-        return { ledger: existing, balanceAfterPaisa: row?.balancePaisa ?? 0, alreadyExisted: true };
+        return {
+          ledger: existing,
+          balanceAfterPaisa: row?.balancePaisa ?? 0,
+          alreadyExisted: true,
+        };
       }
       const supplier = await database.suppliers.get(input.supplierId);
-      if (!supplier) throw new PurchaseError('SUPPLIER_NOT_FOUND', 'সরবরাহকারী পাওয়া যায়নি');
+      if (!supplier)
+        throw new PurchaseError("SUPPLIER_NOT_FOUND", "সরবরাহকারী পাওয়া যায়নি");
       const balanceBefore =
         balances.find((b) => b.supplierId === supplier.id)?.balancePaisa ?? 0;
-      const result = planSupplierPayment(supplier.id, balanceBefore, input.amountPaisa);
-      if (!result.ok) throw new PurchaseError(result.reason, result.messageBangla);
+      const result = planSupplierPayment(
+        supplier.id,
+        balanceBefore,
+        input.amountPaisa,
+      );
+      if (!result.ok)
+        throw new PurchaseError(result.reason, result.messageBangla);
 
       const ledger: SupplierLedgerRecord = {
         id: input.paymentId,
         supplierId: supplier.id,
-        type: 'payment',
+        type: "payment",
         balanceDeltaPaisa: -input.amountPaisa,
-        referenceType: 'supplier_payment',
+        referenceType: "supplier_payment",
         referenceId: input.paymentId,
         note: input.note?.trim() || null,
         businessDate,
@@ -461,10 +539,10 @@ export async function recordSupplierPayment(
       };
       await database.supplierLedger.add(ledger);
       await database.cashLedger.add({
-        id: newId('cash'),
-        type: 'supplier_payment',
+        id: newId("cash"),
+        type: "supplier_payment",
         amountPaisa: -input.amountPaisa,
-        referenceType: 'supplier_payment',
+        referenceType: "supplier_payment",
         referenceId: input.paymentId,
         note: `বাকি পরিশোধ: ${supplier.name}`,
         deviceId,
@@ -472,7 +550,11 @@ export async function recordSupplierPayment(
         businessDate,
       });
       await database.suppliers.put({ ...supplier, updatedAt: nowIso });
-      return { ledger, balanceAfterPaisa: result.plan.balanceAfterPaisa, alreadyExisted: false };
+      return {
+        ledger,
+        balanceAfterPaisa: result.plan.balanceAfterPaisa,
+        alreadyExisted: false,
+      };
     },
   );
 }
@@ -491,8 +573,8 @@ export async function listSupplierHistory(
   database: DispensaryDb = db,
 ): Promise<SupplierHistoryEntry[]> {
   const [purchases, ledger] = await Promise.all([
-    database.purchases.where('supplierId').equals(supplierId).toArray(),
-    database.supplierLedger.where('supplierId').equals(supplierId).toArray(),
+    database.purchases.where("supplierId").equals(supplierId).toArray(),
+    database.supplierLedger.where("supplierId").equals(supplierId).toArray(),
   ]);
   const entries: SupplierHistoryEntry[] = [];
   for (const purchase of purchases) {
@@ -500,18 +582,20 @@ export async function listSupplierHistory(
       id: `purchase-${purchase.id}`,
       createdAt: purchase.createdAt,
       labelBangla:
-        (purchase.sourceType === 'sr_delivery' ? 'SR কেনা' : 'নিজে কেনা') +
-        (purchase.status === 'pending_entry' ? ' (এন্ট্রি বাকি)' : '') +
-        (purchase.invoiceNumber ? ` · মেমো ${purchase.invoiceNumber}` : ' · মেমো নাই'),
+        (purchase.sourceType === "sr_delivery" ? "SR কেনা" : "নিজে কেনা") +
+        (purchase.status === "pending_entry" ? " (এন্ট্রি বাকি)" : "") +
+        (purchase.invoiceNumber
+          ? ` · মেমো ${purchase.invoiceNumber}`
+          : " · মেমো নাই"),
       amountPaisa: purchase.totalBillPaisa,
       balanceDeltaPaisa: purchase.duePaisa,
     });
   }
-  for (const entry of ledger.filter((e) => e.type === 'payment')) {
+  for (const entry of ledger.filter((e) => e.type === "payment")) {
     entries.push({
       id: entry.id,
       createdAt: entry.createdAt,
-      labelBangla: 'বাকি পরিশোধ' + (entry.note ? ` · ${entry.note}` : ''),
+      labelBangla: "বাকি পরিশোধ" + (entry.note ? ` · ${entry.note}` : ""),
       amountPaisa: -entry.balanceDeltaPaisa,
       balanceDeltaPaisa: entry.balanceDeltaPaisa,
     });
@@ -526,24 +610,29 @@ export async function addShoppingListItem(
   targetQuantityBaseUnits: number,
   database: DispensaryDb = db,
 ): Promise<ShoppingListItemRecord> {
-  if (!Number.isInteger(targetQuantityBaseUnits) || targetQuantityBaseUnits <= 0) {
-    throw new PurchaseError('INVALID_QUANTITY', 'পরিমাণ সঠিক নয়');
+  if (
+    !Number.isInteger(targetQuantityBaseUnits) ||
+    targetQuantityBaseUnits <= 0
+  ) {
+    throw new PurchaseError("INVALID_QUANTITY", "পরিমাণ সঠিক নয়");
   }
   const nowIso = new Date().toISOString();
   const open = await database.shoppingListItems
-    .where('productId').equals(productId).toArray();
-  const existing = open.find((i) => i.status === 'open');
+    .where("productId")
+    .equals(productId)
+    .toArray();
+  const existing = open.find((i) => i.status === "open");
   if (existing) {
     const updated = { ...existing, targetQuantityBaseUnits, updatedAt: nowIso };
     await database.shoppingListItems.put(updated);
     return updated;
   }
   const record: ShoppingListItemRecord = {
-    id: newId('shopping'),
+    id: newId("shopping"),
     productId,
     targetQuantityBaseUnits,
     note: null,
-    status: 'open',
+    status: "open",
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -553,13 +642,15 @@ export async function addShoppingListItem(
 
 export async function setShoppingListItemStatus(
   id: string,
-  status: ShoppingListItemRecord['status'],
+  status: ShoppingListItemRecord["status"],
   database: DispensaryDb = db,
 ): Promise<void> {
   const item = await database.shoppingListItems.get(id);
   if (item) {
     await database.shoppingListItems.put({
-      ...item, status, updatedAt: new Date().toISOString(),
+      ...item,
+      status,
+      updatedAt: new Date().toISOString(),
     });
   }
 }
@@ -570,11 +661,13 @@ export async function listShoppingList(
   const [products, batches, manual, purchaseItems] = await Promise.all([
     database.products.toArray(),
     database.batches.toArray(),
-    database.shoppingListItems.where('status').equals('open').toArray(),
+    database.shoppingListItems.where("status").equals("open").toArray(),
     database.purchaseItems.toArray(),
   ]);
   const lastCost = new Map<string, number>();
-  const sortedBatches = [...batches].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const sortedBatches = [...batches].sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
+  );
   for (const batch of sortedBatches) {
     if (batch.costPerBaseUnitPaisa != null) {
       lastCost.set(batch.productId, batch.costPerBaseUnitPaisa);
@@ -590,16 +683,81 @@ export async function getRecentPurchaseProductIds(
   database: DispensaryDb = db,
 ): Promise<string[]> {
   const purchases = await database.purchases
-    .where('status').equals('completed').toArray();
+    .where("status")
+    .equals("completed")
+    .toArray();
   purchases.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const seen: string[] = [];
   for (const purchase of purchases.slice(0, 30)) {
     const items = await database.purchaseItems
-      .where('purchaseId').equals(purchase.id).toArray();
+      .where("purchaseId")
+      .equals(purchase.id)
+      .toArray();
     for (const item of items) {
       if (!seen.includes(item.productId)) seen.push(item.productId);
       if (seen.length >= limit) return seen;
     }
   }
   return seen;
+}
+
+export interface SupplierEditInput {
+  name: string;
+  phone: string;
+  company: string;
+  /** Corrected opening due (before app use). Ledger entries stay as-is. */
+  openingDuePaisa: number;
+}
+
+/** Fix a supplier's name/phone/company or a wrong opening due. */
+export async function editSupplier(
+  supplierId: string,
+  input: SupplierEditInput,
+  database: DispensaryDb = db,
+): Promise<SupplierRecord> {
+  if (!input.name.trim()) throw new PurchaseError("SUPPLIER_NAME_REQUIRED", "সরবরাহকারীর নাম দিন");
+  if (!Number.isInteger(input.openingDuePaisa) || input.openingDuePaisa < 0) {
+    throw new PurchaseError("INVALID_OPENING_DUE", "শুরুর বাকি ঠিক নয়");
+  }
+  const supplier = await database.suppliers.get(supplierId);
+  if (!supplier) throw new PurchaseError("SUPPLIER_NOT_FOUND", "সরবরাহকারী পাওয়া যায়নি");
+  const updated: SupplierRecord = {
+    ...supplier,
+    name: input.name.trim(),
+    phone: input.phone.trim() || null,
+    company: input.company.trim() || null,
+    openingDuePaisa: input.openingDuePaisa,
+    updatedAt: new Date().toISOString(),
+  };
+  await database.suppliers.put(updated);
+  return updated;
+}
+
+/** Add a supplier with phone + opening due (pilot day-1 setup). */
+export async function addSupplierWithDetails(
+  input: SupplierEditInput,
+  database: DispensaryDb = db,
+): Promise<SupplierRecord> {
+  if (!input.name.trim()) throw new PurchaseError("SUPPLIER_NAME_REQUIRED", "সরবরাহকারীর নাম দিন");
+  if (!Number.isInteger(input.openingDuePaisa) || input.openingDuePaisa < 0) {
+    throw new PurchaseError("INVALID_OPENING_DUE", "শুরুর বাকি ঠিক নয়");
+  }
+  const all = await database.suppliers.toArray();
+  const duplicate = all.some(
+    (s) => s.name.trim().toLowerCase() === input.name.trim().toLowerCase(),
+  );
+  if (duplicate) throw new PurchaseError("SUPPLIER_EXISTS", "একই নামের সরবরাহকারী আগেই আছে");
+  const nowIso = new Date().toISOString();
+  const supplier: SupplierRecord = {
+    id: newId("supplier"),
+    name: input.name.trim(),
+    phone: input.phone.trim() || null,
+    company: input.company.trim() || null,
+    openingDuePaisa: input.openingDuePaisa,
+    isDemo: false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  await database.suppliers.add(supplier);
+  return supplier;
 }
