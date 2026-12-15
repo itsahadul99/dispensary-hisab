@@ -35,4 +35,46 @@ Demo prices are examples only, not real MRP. Delete demo data from Settings befo
 
 - Phase 5: stock/expiry/cash day-close — stock filters (all / low-stock / near-expiry 90d / expired / quarantine) with sealed+loose batch list, expired quarantine + destroyed record + unknown-expiry fix, near-expiry 30/60/90 value report, cash ledger view with quick expense buttons, owner cash in/out, opening cash, day-close with BDT note counting (or typed counted cash), difference reason, closing cash becomes next day opening, closed-day report history. Hash routing (`#/sale`, `#/stock`, …) so refresh/reopen/back-forward keep the same screen on static hosting and Android WebView.
 
-Next: Phase 6 laptop polish and Android packaging. Do not build Not-in-MVP features from `docs/PROJECT.md`.
+- Phase 6: laptop polish + Android packaging — keyboard shortcuts (F1–F8 screens, Ctrl+1–8, Ctrl+K search focus, Ctrl+Enter sale Done, Esc home / leave field, Ctrl+P last receipt), wider laptop layout, printable 80mm sale receipt (optional, from last sale), PWA install for laptop (manifest + service-worker offline shell; shop data stays in IndexedDB), Capacitor Android setup (`capacitor.config.ts`, deps, scripts), and backup export/import in Settings (full JSON backup with restore preview + pre-restore snapshot, CSV export for stock/sales/purchases/supplier due). Note: some screens' UI friendliness polish is intentionally deferred to a later pass.
+
+Next: Phase 7 sync-ready and pilot hardening. Do not build Not-in-MVP features from `docs/PROJECT.md`.
+
+## Laptop PWA install
+
+```bash
+pnpm build
+pnpm preview   # or deploy dist/ to any static HTTPS host
+```
+
+Open the site in Chrome/Edge, then use the install icon in the address bar
+(or Settings → অ্যাপ ইনস্টল করুন when the button appears). After the first
+load the app shell opens offline; all shop data is local (IndexedDB).
+
+## Android APK (Capacitor)
+
+Needs a machine with Android Studio (includes the Android SDK + JDK).
+No APK is committed to this repo.
+
+```bash
+pnpm install
+pnpm build
+pnpm android:add     # one time: generates the android/ project
+pnpm android:open    # opens Android Studio: Run, or Build > Build APK(s)
+```
+
+After changing web code: `pnpm android:sync`, then rebuild in Android
+Studio. For a release AAB/APK, create your own signing keystore in Android
+Studio (Build > Generate Signed App Bundle / APK) and keep the keystore
+file + passwords somewhere safe — never commit them (`.gitignore` already
+excludes `*.keystore` / `*.jks` / `*.apk` / `*.aab`).
+
+App id: `com.dispensaryhisab.app`. The Android app and the laptop PWA use
+the same offline database design; move data between devices with the
+Settings backup export/import.
+
+## Keyboard shortcuts (laptop)
+
+F1 home, F2 sale, F3 stock, F4 purchase, F5 cash, F6 suppliers,
+F7 reports, F8 settings, Ctrl+1–8 same screens in sidebar order,
+Ctrl+K focus search, Ctrl+Enter sale Done, Esc home (while typing, Esc
+only leaves the field), Ctrl+P print last receipt on the sale screen.

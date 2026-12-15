@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PauseCircle, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { PauseCircle, Printer, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { ScreenHeader } from '../../components/StatusBadge';
 import { db, newId, type HeldBillRecord } from '../../db/database';
 import {
@@ -12,6 +12,8 @@ import { previewCart, cartLinesFromSaleItems, type CartLine } from '../../domain
 import { searchProducts } from '../../domain/search';
 import type { Product, SaleUnit } from '../../domain/types';
 import { formatStockDisplay } from '../../domain/units';
+import { SALE_DONE_EVENT } from '../../app/shortcuts';
+import { ReceiptPrint } from './ReceiptPrint';
 
 const inputCls = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-semibold tabular-nums';
 const chipCls = 'min-h-11 rounded-xl border px-3 text-sm font-bold transition active:scale-[0.98]';
@@ -189,6 +191,14 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
     setMessage('শেষ বিক্রি এডিট হচ্ছে — Done দিলে পুরনোটা বাতিল হয়ে নতুনটা সেভ হবে');
   }
 
+  // Ctrl+Enter = Done (laptop shortcut). handleDone itself guards
+  // canDone/saving, so a stray shortcut can never double-save.
+  useEffect(() => {
+    const onDone = () => { void handleDone(); };
+    window.addEventListener(SALE_DONE_EVENT, onDone);
+    return () => window.removeEventListener(SALE_DONE_EVENT, onDone);
+  });
+
   const productById = new Map(products.map((p) => [p.id, p]));
 
   return (
@@ -205,7 +215,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
 
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-        <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+        <input data-search-input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)}
           placeholder="ওষুধ খুঁজুন: napa, nepa, seclo, paracetamol…"
           className="min-h-14 w-full rounded-2xl border-2 border-teal-600 bg-white pr-4 pl-12 text-base font-semibold shadow-xs focus:ring-4 focus:ring-teal-200 focus:outline-none" />
       </div>
@@ -379,6 +389,10 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                 className={`${chipCls} flex items-center gap-1 border-slate-300 bg-white text-red-700`}>
                 <RotateCcw className="h-4 w-4" /> শেষ বিক্রি বাতিল
               </button>
+              <button type="button" onClick={() => window.print()}
+                className={`${chipCls} flex items-center gap-1 border-slate-300 bg-white`}>
+                <Printer className="h-4 w-4" /> রসিদ প্রিন্ট
+              </button>
             </div>
           ) : null}
 
@@ -491,6 +505,9 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
           </div>
         </section>
       </div>
+      {data?.last ? (
+        <ReceiptPrint sale={data.last.sale} items={data.last.items} />
+      ) : null}
     </div>
   );
 }

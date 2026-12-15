@@ -100,7 +100,7 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
   return (
     <div className="space-y-4">
       <ScreenHeader title="স্টক" subtitle="অফলাইন ডাটাবেস • সিল করা স্ট্রিপ + খোলা পিস" onBack={onBack} />
-      <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)}
+      <input data-search-input autoFocus value={query} onChange={(e) => setQuery(e.target.value)}
         placeholder="ওষুধ খুঁজুন: napa, nepa, paracetamol, seclo…"
         className="min-h-14 w-full rounded-2xl border-2 border-teal-600 bg-white px-4 text-lg font-semibold" />
       {error ? <p className="rounded-xl bg-red-50 p-3 font-bold text-red-800">{error}</p> : null}

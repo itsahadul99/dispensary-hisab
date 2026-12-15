@@ -358,6 +358,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            data-search-input
             placeholder="ওষুধ খুঁজুন (nepa, paracitamol...)"
             className={`${inputCls} pl-10`}
           />

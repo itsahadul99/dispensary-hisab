@@ -17,3 +17,33 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Phase 6: printable receipt — screen-hidden, print shows only the receipt. */
+#receipt-print {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #receipt-print,
+  #receipt-print * {
+    visibility: visible;
+  }
+  #receipt-print {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 80mm;
+    padding: 4mm;
+    color: #000;
+    background: #fff;
+    font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+  }
+  @page {
+    size: 80mm auto;
+    margin: 2mm;
+  }
+}
