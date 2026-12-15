@@ -1,8 +1,29 @@
 import { useState } from 'react';
 import { ExpiryBadge, ScreenHeader } from '../../components/StatusBadge';
 import { addOpeningStock, addProduct, listStockRows, type StockRow } from '../../db/repositories';
+import {
+  destroyQuarantinedBatch,
+  fixUnknownExpiry,
+  listBatchHealthEntries,
+  quarantineExpiredBatch,
+} from '../../db/stockService';
 import { useLiveData } from '../../db/useLiveData';
 import { formatTaka, takaToPaisa } from '../../domain/money';
+import {
+  bucketExpiryEntries,
+  quarantineActionFor,
+  severityOfHealthClass,
+  type BatchHealthEntry,
+} from '../../domain/stockHealth';
+
+type StockFilter = 'all' | 'low' | 'near_expiry' | 'expired' | 'quarantine';
+const STOCK_FILTERS: { key: StockFilter; label: string }[] = [
+  { key: 'all', label: 'সব স্টক' },
+  { key: 'low', label: 'স্টক কম' },
+  { key: 'near_expiry', label: 'মেয়াদ কাছে (৯০ দিন)' },
+  { key: 'expired', label: 'মেয়াদ শেষ' },
+  { key: 'quarantine', label: 'কোয়ারেন্টিন' },
+];
 
 const inputCls = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base';
 const labelCls = 'text-sm font-bold text-slate-700';
@@ -26,7 +47,22 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
   const [newPieces, setNewPieces] = useState('10');
   const [newMrp, setNewMrp] = useState('');
 
+  const [filter, setFilter] = useState<StockFilter>('all');
+  const [fixExpiryByBatch, setFixExpiryByBatch] = useState<Record<string, string>>({});
   const { data: rows, error } = useLiveData(() => listStockRows(undefined, query), [query]);
+  const { data: healthEntries } = useLiveData(() => listBatchHealthEntries(), []);
+  const buckets = bucketExpiryEntries(healthEntries ?? []);
+  const visibleRows = filter === 'low' ? (rows ?? []).filter((r) => r.isLowStock) : rows;
+  const batchEntries: BatchHealthEntry[] =
+    filter === 'near_expiry' ? buckets.within90
+    : filter === 'expired' ? buckets.expired
+    : filter === 'quarantine' ? [...buckets.quarantined, ...buckets.unknownExpiry.filter((e) => !e.isQuarantined)]
+    : [];
+
+  async function runBatchAction(action: () => Promise<unknown>, success: string) {
+    try { await action(); setMessage(success); }
+    catch (e) { setMessage(e instanceof Error ? e.message : 'কাজ হয়নি'); }
+  }
   const selected: StockRow | undefined = rows?.find((r) => r.product.id === selectedId) ?? rows?.[0];
 
   async function submitOpening() {
@@ -107,8 +143,81 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
         ) : null}
       </section>
 
+      <div className="flex flex-wrap gap-2">
+        {STOCK_FILTERS.map((f) => (
+          <button key={f.key} type="button" onClick={() => setFilter(f.key)}
+            className={`min-h-11 rounded-xl px-3 font-bold ${filter === f.key ? 'bg-teal-700 text-white' : 'border border-slate-300 bg-white'}`}>
+            {f.label}
+            {f.key === 'low' ? ` (${(rows ?? []).filter((r) => r.isLowStock).length})` : ''}
+            {f.key === 'near_expiry' ? ` (${buckets.within90.length})` : ''}
+            {f.key === 'expired' ? ` (${buckets.expired.length})` : ''}
+            {f.key === 'quarantine' ? ` (${buckets.quarantined.length})` : ''}
+          </button>
+        ))}
+      </div>
+      {filter === 'near_expiry' ? (
+        <p className="rounded-xl bg-amber-50 p-3 font-bold text-amber-900">
+          ৯০ দিনের মধ্যে মেয়াদ শেষ হবে এমন স্টকের কেনা মূল্য {formatTaka(buckets.nearExpiryValuePaisa)} — আগে বিক্রি করুন।
+        </p>
+      ) : null}
+      {filter === 'expired' ? (
+        <p className="rounded-xl bg-red-50 p-3 font-bold text-red-900">
+          মেয়াদ শেষ স্টক বিক্রি হবে না। মোট কেনা মূল্য {formatTaka(buckets.expiredValuePaisa)} — কোয়ারেন্টিনে পাঠিয়ে ফেরত/নষ্ট রেকর্ড করুন।
+        </p>
+      ) : null}
+
+      {(filter === 'near_expiry' || filter === 'expired' || filter === 'quarantine') ? (
+        <div className="space-y-3">
+          {batchEntries.map((entry) => {
+            const action = quarantineActionFor(entry);
+            return (
+              <div key={entry.batch.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-extrabold">{entry.product.brandName} {entry.product.strength} {entry.product.dosageForm}</h3>
+                    <p className="text-sm text-slate-600">
+                      ব্যাচ {entry.batch.batchNumber ?? 'জানা নাই'} • সরবরাহকারী {entry.supplierName ?? 'জানা নাই'} • কেনা মূল্য {formatTaka(entry.costValuePaisa)}
+                      {entry.daysRemaining !== null ? ` • ${entry.daysRemaining >= 0 ? `${entry.daysRemaining} দিন বাকি` : `${Math.abs(entry.daysRemaining)} দিন আগে মেয়াদ শেষ`}` : ' • মেয়াদ জানা নাই'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-xl bg-indigo-50 px-3 py-1.5 font-bold text-indigo-900 tabular-nums">{entry.stockLabel}</span>
+                    {entry.batch.expiryYearMonth
+                      ? <ExpiryBadge severity={severityOfHealthClass(entry.healthClass)} expiryYearMonth={entry.batch.expiryYearMonth} />
+                      : <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold">মেয়াদ জানা নাই</span>}
+                    {entry.isQuarantined ? <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-900">কোয়ারেন্টিন</span> : null}
+                  </div>
+                </div>
+                {action === 'quarantine' ? (
+                  <button type="button"
+                    onClick={() => runBatchAction(() => quarantineExpiredBatch(entry.batch.id), 'কোয়ারেন্টিনে পাঠানো হয়েছে, বিক্রি বন্ধ')}
+                    className="mt-3 min-h-11 rounded-xl bg-red-700 px-4 font-extrabold text-white">কোয়ারেন্টিনে পাঠান</button>
+                ) : null}
+                {action === 'destroy' ? (
+                  <button type="button"
+                    onClick={() => { if (window.confirm('এই মেয়াদ শেষ স্টক নষ্ট হিসেবে রেকর্ড করবেন?')) void runBatchAction(() => destroyQuarantinedBatch(entry.batch.id), 'নষ্ট স্টক রেকর্ড হয়েছে'); }}
+                    className="mt-3 min-h-11 rounded-xl border border-red-300 bg-white px-4 font-extrabold text-red-800">নষ্ট রেকর্ড করুন</button>
+                ) : null}
+                {action === 'fix_expiry' ? (
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    <label className={labelCls}>স্ট্রিপ দেখে মেয়াদ দিন (YYYY-MM)
+                      <input className={inputCls} placeholder="2027-06"
+                        value={fixExpiryByBatch[entry.batch.id] ?? ''}
+                        onChange={(e) => setFixExpiryByBatch((prev) => ({ ...prev, [entry.batch.id]: e.target.value }))} />
+                    </label>
+                    <button type="button"
+                      onClick={() => runBatchAction(() => fixUnknownExpiry(entry.batch.id, fixExpiryByBatch[entry.batch.id] ?? ''), 'মেয়াদ ঠিক করা হয়েছে')}
+                      className="min-h-11 rounded-xl bg-teal-700 px-4 font-extrabold text-white">মেয়াদ ঠিক করুন</button>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+          {batchEntries.length === 0 ? <p className="rounded-2xl bg-white p-6 text-center font-bold">এই তালিকায় কিছু নাই</p> : null}
+        </div>
+      ) : (
       <div className="space-y-3">
-        {(rows ?? []).map((row) => (
+        {(visibleRows ?? []).map((row) => (
           <button key={row.product.id} type="button" onClick={() => setSelectedId(row.product.id)}
             className="flex w-full flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left sm:flex-row sm:items-center">
             <div>
@@ -126,9 +235,10 @@ export function StockShellView({ onBack }: { onBack: () => void }) {
             </div>
           </button>
         ))}
-        {rows && rows.length === 0 ? <p className="rounded-2xl bg-white p-6 text-center font-bold">ওষুধ পাওয়া যায়নি</p> : null}
+        {visibleRows && visibleRows.length === 0 ? <p className="rounded-2xl bg-white p-6 text-center font-bold">ওষুধ পাওয়া যায়নি</p> : null}
         {!rows ? <p className="rounded-2xl bg-white p-6 text-center font-bold">লোড হচ্ছে…</p> : null}
       </div>
+      )}
     </div>
   );
 }

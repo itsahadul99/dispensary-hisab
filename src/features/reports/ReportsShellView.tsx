@@ -1,36 +1,49 @@
-import { PhaseBanner, ScreenHeader } from '../../components/StatusBadge';
+import { ScreenHeader } from '../../components/StatusBadge';
+import { getCashDayView } from '../../db/cashService';
+import { listStockRows } from '../../db/repositories';
+import { listBatchHealthEntries } from '../../db/stockService';
+import { useLiveData } from '../../db/useLiveData';
+import { formatTaka } from '../../domain/money';
+import { bucketExpiryEntries } from '../../domain/stockHealth';
 
 export function ReportsShellView({ onBack }: { onBack: () => void }) {
-  const reportList = [
-    'দৈনিক ও মাসিক বিক্রি ও লাভ',
-    'বেশি ও কম বিক্রি হওয়া ওষুধ',
-    'মেয়াদ কাছে (৩০/৬০/৯০ দিন) ও মেয়াদোত্তীর্ণ স্টক',
-    'অ্যান্টিবায়োটিক রেজিস্টার',
-    'নিয়ন্ত্রিত ওষুধ রেজিস্টার',
-    'ক্যাশ লেজার ও ডিসকাউন্ট হিসাব',
-  ];
+  const { data } = useLiveData(async () => {
+    const [entries, rows, cash] = await Promise.all([
+      listBatchHealthEntries(),
+      listStockRows(),
+      getCashDayView(),
+    ]);
+    return { buckets: bucketExpiryEntries(entries), rows, cash };
+  }, []);
+
+  const cards = data ? [
+    { title: 'মেয়াদ ৩০ দিনের মধ্যে', value: `${data.buckets.within30.length} ব্যাচ`, sub: formatTaka(data.buckets.within30.reduce((s, e) => s + e.costValuePaisa, 0)) },
+    { title: 'মেয়াদ ৬০ দিনের মধ্যে', value: `${data.buckets.within60.length} ব্যাচ`, sub: formatTaka(data.buckets.within60.reduce((s, e) => s + e.costValuePaisa, 0)) },
+    { title: 'মেয়াদ ৯০ দিনের মধ্যে', value: `${data.buckets.within90.length} ব্যাচ`, sub: formatTaka(data.buckets.nearExpiryValuePaisa) },
+    { title: 'মেয়াদ শেষ স্টক', value: `${data.buckets.expired.length} ব্যাচ`, sub: formatTaka(data.buckets.expiredValuePaisa) },
+    { title: 'কোয়ারেন্টিন স্টক', value: `${data.buckets.quarantined.length} ব্যাচ`, sub: 'বিক্রি বন্ধ' },
+    { title: 'স্টক কম ওষুধ', value: `${data.rows.filter((r) => r.isLowStock).length}টি`, sub: 'কেনার তালিকায় যাবে' },
+    { title: 'আজ ড্রয়ারে থাকার কথা', value: formatTaka(data.cash.summary.expectedCashPaisa), sub: data.cash.dayClose ? 'দিন শেষ সেভ আছে' : 'দিন শেষ বাকি' },
+    { title: 'আজ নগদ বিক্রি', value: formatTaka(data.cash.summary.cashSalesPaisa), sub: data.cash.businessDate },
+  ] : [];
 
   return (
     <div className="space-y-4">
-      <ScreenHeader
-        title="রিপোর্ট"
-        subtitle="দোকানের প্রয়োজনীয় হিসাব ও রেজিস্টার"
-        onBack={onBack}
-      />
-      <PhaseBanner
-        title="ধাপ ৫-এ পূর্ণ রিপোর্ট সক্রিয় হবে"
-        description="সকল বিক্রি, স্টক, মেয়াদ ও ক্যাশ লেজার ডাটা যুক্ত হলে নিচের রিপোর্টগুলো স্বয়ংক্রিয়ভাবে তৈরি হবে।"
-      />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {reportList.map((title) => (
-          <div
-            key={title}
-            className="rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-800 shadow-2xs"
-          >
-            {title}
-          </div>
-        ))}
-      </div>
+      <ScreenHeader title="রিপোর্ট" subtitle="মেয়াদ, স্টক ও ক্যাশের সারাংশ" onBack={onBack} />
+      {!data ? <p className="rounded-2xl bg-white p-6 text-center font-bold">লোড হচ্ছে…</p> : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {cards.map((card) => (
+            <div key={card.title} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <p className="text-sm font-semibold text-slate-600">{card.title}</p>
+              <p className="mt-1 text-xl font-extrabold tabular-nums">{card.value}</p>
+              <p className="text-sm font-semibold text-slate-500 tabular-nums">{card.sub}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-sm font-semibold text-slate-600">
+        বিস্তারিত তালিকা স্টক স্ক্রিনের ফিল্টারে (মেয়াদ কাছে / মেয়াদ শেষ / কোয়ারেন্টিন) আর ক্যাশ লেজার আজকের হিসাবে পাবেন।
+      </p>
     </div>
   );
 }

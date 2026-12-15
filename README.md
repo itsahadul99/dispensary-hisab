@@ -33,4 +33,6 @@ pnpm preview
 Demo prices are examples only, not real MRP. Delete demo data from Settings before real shop use.
 
 
-Next: Phase 5 stock, expiry, cash day-close. Do not build Not-in-MVP features from `docs/PROJECT.md`.
+- Phase 5: stock/expiry/cash day-close — stock filters (all / low-stock / near-expiry 90d / expired / quarantine) with sealed+loose batch list, expired quarantine + destroyed record + unknown-expiry fix, near-expiry 30/60/90 value report, cash ledger view with quick expense buttons, owner cash in/out, opening cash, day-close with BDT note counting (or typed counted cash), difference reason, closing cash becomes next day opening, closed-day report history. Hash routing (`#/sale`, `#/stock`, …) so refresh/reopen/back-forward keep the same screen on static hosting and Android WebView.
+
+Next: Phase 6 laptop polish and Android packaging. Do not build Not-in-MVP features from `docs/PROJECT.md`.
