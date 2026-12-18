@@ -44,6 +44,8 @@ export interface CompletePurchaseInput {
   cashPaidPaisa: number;
   transportExpensePaisa?: number;
   invoiceNumber?: string | null;
+  /** Optional memo photo (downscaled JPEG data URL); purchase works without it. */
+  memoPhotoDataUrl?: string | null;
   pendingEntry?: boolean;
   /** Manual shopping-list items ticked for this purchase; marked bought on save. */
   boughtShoppingItemIds?: string[];
@@ -229,7 +231,7 @@ export async function completePurchase(
         sourceType: input.sourceType,
         supplierId: supplier?.id ?? null,
         invoiceNumber: input.invoiceNumber?.trim() || null,
-        memoPhotoDataUrl: null,
+        memoPhotoDataUrl: input.memoPhotoDataUrl ?? null,
         totalBillPaisa: plan.totalBillPaisa,
         cashPaidPaisa: plan.cashPaidPaisa,
         duePaisa: plan.duePaisa,
@@ -329,6 +331,7 @@ export interface CompletePendingInput {
   totalBillPaisa?: number | null;
   cashPaidPaisa?: number | null;
   invoiceNumber?: string | null;
+  memoPhotoDataUrl?: string | null;
   boughtShoppingItemIds?: string[];
   asOfDate?: Date;
 }
@@ -386,6 +389,7 @@ export async function completePendingPurchase(
         cashPaidPaisa: plan.cashPaidPaisa,
         duePaisa: plan.duePaisa,
         invoiceNumber: input.invoiceNumber?.trim() || purchase.invoiceNumber,
+        memoPhotoDataUrl: input.memoPhotoDataUrl ?? purchase.memoPhotoDataUrl,
         status: "completed",
         updatedAt: nowIso,
       };
@@ -622,6 +626,7 @@ export interface SupplierHistoryEntry {
   labelBangla: string;
   amountPaisa: number;
   balanceDeltaPaisa: number;
+  memoPhotoDataUrl?: string | null;
 }
 
 export async function listSupplierHistory(
@@ -629,9 +634,10 @@ export async function listSupplierHistory(
   limit = 30,
   database: DispensaryDb = db,
 ): Promise<SupplierHistoryEntry[]> {
-  const [purchases, ledger] = await Promise.all([
+  const [purchases, ledger, returns] = await Promise.all([
     database.purchases.where("supplierId").equals(supplierId).toArray(),
     database.supplierLedger.where("supplierId").equals(supplierId).toArray(),
+    database.supplierReturns.where("supplierId").equals(supplierId).toArray(),
   ]);
   const entries: SupplierHistoryEntry[] = [];
   for (const purchase of purchases) {
@@ -646,6 +652,7 @@ export async function listSupplierHistory(
           : " · মেমো নাই"),
       amountPaisa: purchase.totalBillPaisa,
       balanceDeltaPaisa: purchase.duePaisa,
+      memoPhotoDataUrl: purchase.memoPhotoDataUrl,
     });
   }
   for (const entry of ledger.filter((e) => e.type === "payment")) {
@@ -655,6 +662,17 @@ export async function listSupplierHistory(
       labelBangla: "বাকি পরিশোধ" + (entry.note ? ` · ${entry.note}` : ""),
       amountPaisa: -entry.balanceDeltaPaisa,
       balanceDeltaPaisa: entry.balanceDeltaPaisa,
+    });
+  }
+  for (const ret of returns) {
+    entries.push({
+      id: ret.id,
+      createdAt: ret.createdAt,
+      labelBangla:
+        "সরবরাহকারীকে ফেরত" +
+        (ret.settlement === "cash_refund" ? " · নগদ ফেরত পেয়েছি" : " · বাকি কমেছে"),
+      amountPaisa: ret.valuePaisa,
+      balanceDeltaPaisa: ret.settlement === "due_reduction" ? -ret.valuePaisa : 0,
     });
   }
   return entries
@@ -841,4 +859,240 @@ export async function addSupplierWithDetails(
   };
   await database.suppliers.add(supplier);
   return supplier;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 8: supplier return + memo photo
+// ---------------------------------------------------------------------------
+
+import {
+  planSupplierReturn,
+  RETURN_REASON_LABELS,
+  type SupplierReturnReason,
+  type SupplierReturnSettlement,
+} from "../domain/supplierReturn";
+import type { SupplierReturnRecord } from "./database";
+
+export interface SupplierReturnInput {
+  /** Client-generated id; same id twice records one return. */
+  returnId: string;
+  supplierId: string;
+  batchId: string;
+  quantityBaseUnits: number;
+  settlement: SupplierReturnSettlement;
+  reason: SupplierReturnReason;
+  /** Supplier agreed a different value than batch cost (optional). */
+  valueOverridePaisa?: number | null;
+  note?: string | null;
+  asOfDate?: Date;
+}
+
+export async function recordSupplierReturn(
+  input: SupplierReturnInput,
+  database: DispensaryDb = db,
+): Promise<{
+  record: SupplierReturnRecord;
+  balanceAfterPaisa: number;
+  alreadyExisted: boolean;
+}> {
+  const deviceId = await getDeviceId(database);
+  const now = input.asOfDate ?? new Date();
+  const nowIso = now.toISOString();
+  const businessDate = businessDateOf(now);
+  return database.transaction(
+    "rw",
+    [
+      database.suppliers,
+      database.batches,
+      database.products,
+      database.stockMovements,
+      database.supplierLedger,
+      database.cashLedger,
+      database.supplierReturns,
+      database.events,
+    ],
+    async () => {
+      const existing = await database.supplierReturns.get(input.returnId);
+      if (existing) {
+        const balances = await listSupplierBalances(database);
+        return {
+          record: existing,
+          balanceAfterPaisa:
+            balances.find((b) => b.supplierId === existing.supplierId)
+              ?.balancePaisa ?? 0,
+          alreadyExisted: true,
+        };
+      }
+      const supplier = await database.suppliers.get(input.supplierId);
+      if (!supplier)
+        throw new PurchaseError("SUPPLIER_NOT_FOUND", "সরবরাহকারী পাওয়া যায়নি");
+      const batch = await database.batches.get(input.batchId);
+      if (!batch)
+        throw new PurchaseError("BATCH_NOT_FOUND", "ব্যাচ পাওয়া যায়নি");
+      if (batch.supplierId && batch.supplierId !== supplier.id) {
+        throw new PurchaseError(
+          "SUPPLIER_MISMATCH",
+          "এই ব্যাচ অন্য সরবরাহকারীর কাছ থেকে কেনা",
+        );
+      }
+      const result = planSupplierReturn(
+        batch,
+        input.quantityBaseUnits,
+        input.settlement,
+        input.valueOverridePaisa ?? null,
+      );
+      if (!result.ok)
+        throw new PurchaseError(result.reason, result.messageBangla);
+      const plan = result.plan;
+      const product = await database.products.get(batch.productId);
+
+      await database.batches.put({
+        ...batch,
+        quantityBaseUnits: plan.remainingQuantityBaseUnits,
+        looseQuantityBaseUnits: plan.remainingLooseBaseUnits,
+        totalCostRemainingPaisa: plan.remainingCostPaisa,
+        status:
+          plan.remainingQuantityBaseUnits === 0 ? "returned" : batch.status,
+        updatedAt: nowIso,
+      });
+      const record: SupplierReturnRecord = {
+        id: input.returnId,
+        supplierId: supplier.id,
+        productId: batch.productId,
+        batchId: batch.id,
+        quantityBaseUnits: plan.quantityBaseUnits,
+        looseQuantityBaseUnits: plan.looseReturned,
+        valuePaisa: plan.valuePaisa,
+        settlement: input.settlement,
+        reason: input.reason,
+        note: input.note?.trim() || null,
+        businessDate,
+        deviceId,
+        createdAt: nowIso,
+      };
+      await database.supplierReturns.add(record);
+      await database.stockMovements.add({
+        id: newId("movement"),
+        productId: batch.productId,
+        batchId: batch.id,
+        movementType: "purchase_return",
+        quantityChangeBaseUnits: -plan.quantityBaseUnits,
+        looseQuantityChange: -plan.looseReturned,
+        referenceType: "supplier_return",
+        referenceId: record.id,
+        reason: RETURN_REASON_LABELS[input.reason],
+        deviceId,
+        createdAt: nowIso,
+      });
+      if (plan.dueReductionPaisa > 0) {
+        await database.supplierLedger.add({
+          id: newId("supplier-ledger"),
+          supplierId: supplier.id,
+          type: "return",
+          balanceDeltaPaisa: -plan.dueReductionPaisa,
+          referenceType: "supplier_return",
+          referenceId: record.id,
+          note: `ফেরত: ${product?.brandName ?? ""} ${RETURN_REASON_LABELS[input.reason]}`,
+          businessDate,
+          deviceId,
+          createdAt: nowIso,
+        });
+      }
+      if (plan.cashRefundPaisa > 0) {
+        await database.cashLedger.add({
+          id: newId("cash"),
+          type: "supplier_cash_return",
+          amountPaisa: plan.cashRefundPaisa,
+          referenceType: "supplier_return",
+          referenceId: record.id,
+          note: `ফেরতের টাকা: ${supplier.name}`,
+          deviceId,
+          createdAt: nowIso,
+          businessDate,
+        });
+      }
+      await database.suppliers.put({ ...supplier, updatedAt: nowIso });
+      const balances = await listSupplierBalances(database);
+      const balanceAfterPaisa =
+        balances.find((b) => b.supplierId === supplier.id)?.balancePaisa ?? 0;
+      await recordEvent(database, {
+        deviceId,
+        type: "supplier_return",
+        entityType: "supplierReturn",
+        entityId: record.id,
+        payload: {
+          supplierId: supplier.id,
+          productId: batch.productId,
+          quantityBaseUnits: plan.quantityBaseUnits,
+          valuePaisa: plan.valuePaisa,
+          settlement: input.settlement,
+          reason: input.reason,
+          balanceAfterPaisa,
+          businessDate,
+        },
+      });
+      return { record, balanceAfterPaisa, alreadyExisted: false };
+    },
+  );
+}
+
+/** Batches that can go back to this supplier (own batches + unassigned). */
+export async function listReturnableBatches(
+  supplierId: string,
+  database: DispensaryDb = db,
+): Promise<{ batch: Batch; productName: string; piecesPerStrip: number }[]> {
+  const [batches, products] = await Promise.all([
+    database.batches.toArray(),
+    database.products.toArray(),
+  ]);
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return batches
+    .filter(
+      (b) =>
+        b.quantityBaseUnits > 0 &&
+        (b.supplierId === supplierId || b.supplierId == null) &&
+        b.status !== "finished" &&
+        b.status !== "returned",
+    )
+    .sort((a, b) => a.expiryYearMonth.localeCompare(b.expiryYearMonth))
+    .map((batch) => {
+      const product = byId.get(batch.productId);
+      return {
+        batch,
+        productName: product
+          ? `${product.brandName} ${product.strength}`.trim()
+          : "ওষুধ",
+        piecesPerStrip: product?.piecesPerStrip ?? 1,
+      };
+    });
+}
+
+/** Attach/replace/remove a memo photo on an existing purchase. */
+export async function setPurchaseMemoPhoto(
+  purchaseId: string,
+  memoPhotoDataUrl: string | null,
+  database: DispensaryDb = db,
+): Promise<PurchaseRecord> {
+  if (
+    memoPhotoDataUrl != null &&
+    !memoPhotoDataUrl.startsWith("data:image/")
+  ) {
+    throw new PurchaseError("INVALID_PHOTO", "ছবি ঠিক নয় — আবার তুলুন");
+  }
+  const purchase = await database.purchases.get(purchaseId);
+  if (!purchase)
+    throw new PurchaseError("PURCHASE_NOT_FOUND", "কেনা পাওয়া যায়নি");
+  const updated = {
+    ...purchase,
+    memoPhotoDataUrl,
+    updatedAt: new Date().toISOString(),
+  };
+  await database.purchases.put(updated);
+  await recordEvent(database, {
+    type: memoPhotoDataUrl ? "memo_photo_attached" : "memo_photo_removed",
+    entityType: "purchase",
+    entityId: purchaseId,
+    payload: { hasMemoPhoto: Boolean(memoPhotoDataUrl) },
+  });
+  return updated;
 }

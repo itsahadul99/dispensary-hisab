@@ -5,12 +5,19 @@ import {
   addSupplierWithDetails,
   editSupplier,
   listSupplierBalances,
+  listReturnableBatches,
   listSupplierHistory,
   recordSupplierPayment,
+  recordSupplierReturn,
 } from "../../db/purchaseService";
 import { paisaToTakaString } from "../../domain/money";
 import { useLiveData } from "../../db/useLiveData";
 import { formatTaka, takaToPaisa } from "../../domain/money";
+import {
+  RETURN_REASON_LABELS,
+  type SupplierReturnReason,
+  type SupplierReturnSettlement,
+} from "../../domain/supplierReturn";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold tabular-nums";
@@ -41,6 +48,18 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
   const [paymentAttemptIds, setPaymentAttemptIds] = useState<
     Record<string, string>
   >({});
+  const [returnFor, setReturnFor] = useState<string | null>(null);
+  const [returnBatchId, setReturnBatchId] = useState("");
+  const [returnQty, setReturnQty] = useState("");
+  const [returnUnit, setReturnUnit] = useState<"piece" | "strip">("strip");
+  const [returnSettlement, setReturnSettlement] =
+    useState<SupplierReturnSettlement>("due_reduction");
+  const [returnReason, setReturnReason] =
+    useState<SupplierReturnReason>("expiry");
+  const [returnAttemptId, setReturnAttemptId] = useState(() =>
+    newId("supplier-return"),
+  );
+  const [memoFull, setMemoFull] = useState<string | null>(null);
 
   const { data: balances } = useLiveData(() => listSupplierBalances());
   const { data: history } = useLiveData(
@@ -48,6 +67,10 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
     [historyFor],
   );
 
+  const { data: returnable } = useLiveData(
+    () => (returnFor ? listReturnableBatches(returnFor) : Promise.resolve([])),
+    [returnFor],
+  );
   const rows = balances ?? [];
   const totalDuePaisa = rows.reduce(
     (s, r) => s + Math.max(0, r.balancePaisa),
@@ -107,6 +130,40 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
       }));
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "পরিশোধ সেভ হয়নি");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  async function handleReturn(supplierId: string, supplierName: string) {
+    const entry = (returnable ?? []).find((r) => r.batch.id === returnBatchId);
+    if (!entry) { setErrorText("কোন ওষুধ ফেরত দেবেন বাছুন"); return; }
+    const qty = Number.parseInt(returnQty || "0", 10);
+    const baseQty = returnUnit === "strip" ? qty * entry.piecesPerStrip : qty;
+    if (!Number.isFinite(baseQty) || baseQty <= 0) { setErrorText("ফেরতের পরিমাণ দিন"); return; }
+    if (savingId) return;
+    setSavingId(supplierId);
+    setErrorText("");
+    try {
+      const result = await recordSupplierReturn({
+        returnId: returnAttemptId,
+        supplierId,
+        batchId: entry.batch.id,
+        quantityBaseUnits: baseQty,
+        settlement: returnSettlement,
+        reason: returnReason,
+      });
+      setMessage(
+        `${supplierName} কে ${entry.productName} ফেরত হয়েছে, মূল্য ${formatTaka(result.record.valuePaisa)}` +
+          (returnSettlement === "cash_refund"
+            ? " — নগদ ফেরত পেয়েছেন"
+            : ` — বাকি এখন ${formatTaka(Math.max(0, result.balanceAfterPaisa))}`),
+      );
+      setReturnQty("");
+      setReturnBatchId("");
+      setReturnAttemptId(newId("supplier-return"));
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : "ফেরত সেভ হয়নি");
     } finally {
       setSavingId(null);
     }
@@ -293,6 +350,55 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
             )}
             <button
               type="button"
+              onClick={() => {
+                setReturnFor(returnFor === row.supplierId ? null : row.supplierId);
+                setReturnBatchId("");
+                setReturnQty("");
+              }}
+              className="mt-3 mr-2 min-h-12 rounded-xl border border-warnink bg-warnbg px-4 text-base font-bold text-warnink"
+            >
+              {returnFor === row.supplierId ? "ফেরত বন্ধ করুন" : "ওষুধ ফেরত দিন"}
+            </button>
+            {returnFor === row.supplierId && (
+              <div className="mt-3 grid gap-2 rounded-xl bg-raised p-3 sm:grid-cols-2">
+                <select value={returnBatchId} onChange={(e) => setReturnBatchId(e.target.value)} className={inputCls}>
+                  <option value="">কোন ওষুধ ফেরত দেবেন?</option>
+                  {(returnable ?? []).map((r) => (
+                    <option key={r.batch.id} value={r.batch.id}>
+                      {r.productName} · মেয়াদ {r.batch.expiryYearMonth} · স্টক {r.batch.quantityBaseUnits} পিস
+                      {r.batch.looseQuantityBaseUnits > 0 ? ` (খোলা ${r.batch.looseQuantityBaseUnits})` : ""}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex gap-2">
+                  <input value={returnQty} onChange={(e) => setReturnQty(e.target.value)}
+                    placeholder="পরিমাণ" inputMode="numeric" className={inputCls} />
+                  <select value={returnUnit} onChange={(e) => setReturnUnit(e.target.value as "piece" | "strip")} className={inputCls}>
+                    <option value="strip">স্ট্রিপ</option>
+                    <option value="piece">পিস</option>
+                  </select>
+                </div>
+                <select value={returnReason} onChange={(e) => setReturnReason(e.target.value as SupplierReturnReason)} className={inputCls}>
+                  {Object.entries(RETURN_REASON_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+                <select value={returnSettlement} onChange={(e) => setReturnSettlement(e.target.value as SupplierReturnSettlement)} className={inputCls}>
+                  <option value="due_reduction">বাকি থেকে কমবে</option>
+                  <option value="cash_refund">নগদ টাকা ফেরত পেয়েছি</option>
+                </select>
+                <button type="button" disabled={savingId === row.supplierId}
+                  onClick={() => void handleReturn(row.supplierId, row.name)}
+                  className="min-h-12 rounded-xl bg-amber-600 px-5 font-bold text-white disabled:opacity-40">
+                  {savingId === row.supplierId ? "সেভ হচ্ছে…" : "ফেরত সেভ করুন"}
+                </button>
+                {(returnable ?? []).length === 0 && (
+                  <p className="text-base text-ink3">এই সরবরাহকারীর ফেরত দেওয়ার মতো স্টক নাই।</p>
+                )}
+              </div>
+            )}
+            <button
+              type="button"
               onClick={() =>
                 setHistoryFor(
                   historyFor === row.supplierId ? null : row.supplierId,
@@ -320,6 +426,11 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                       <span className="block text-base font-medium text-ink3">
                         {new Date(entry.createdAt).toLocaleString("bn-BD")}
                       </span>
+                      {entry.memoPhotoDataUrl && (
+                        <button type="button" onClick={() => setMemoFull(entry.memoPhotoDataUrl ?? null)} className="mt-1 block">
+                          <img src={entry.memoPhotoDataUrl} alt="মেমোর ছবি" className="h-14 w-14 rounded-lg border border-line object-cover" />
+                        </button>
+                      )}
                     </span>
                     <span className="text-right font-bold tabular-nums">
                       {formatTaka(entry.amountPaisa)}
@@ -337,6 +448,12 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
           </div>
         ))}
       </section>
+      {memoFull && (
+        <button type="button" onClick={() => setMemoFull(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" aria-label="ছবি বন্ধ করুন">
+          <img src={memoFull} alt="মেমোর ছবি বড়" className="max-h-full max-w-full rounded-xl" />
+        </button>
+      )}
     </div>
   );
 }
