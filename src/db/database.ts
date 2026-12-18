@@ -88,11 +88,26 @@ export interface PurchaseItemRecord {
 export interface SupplierLedgerRecord {
   id: string;
   supplierId: string;
-  type: "purchase_due" | "payment" | "adjustment";
+  type: "purchase_due" | "payment" | "adjustment" | "return";
   /** Signed change to supplier balance: purchase due +, payment -, adjustment ±. */
   balanceDeltaPaisa: number;
   referenceType: string;
   referenceId: string | null;
+  note: string | null;
+  businessDate: string;
+  deviceId: string;
+  createdAt: string;
+}
+export interface SupplierReturnRecord {
+  id: string;
+  supplierId: string;
+  productId: string;
+  batchId: string;
+  quantityBaseUnits: number;
+  looseQuantityBaseUnits: number;
+  valuePaisa: number;
+  settlement: "due_reduction" | "cash_refund";
+  reason: string;
   note: string | null;
   businessDate: string;
   deviceId: string;
@@ -167,6 +182,7 @@ export class DispensaryDb extends Dexie {
   shoppingListItems!: EntityTable<ShoppingListItemRecord, "id">;
   dayCloses!: EntityTable<DayCloseRecord, "id">;
   events!: EntityTable<SyncEventRecord, "id">;
+  supplierReturns!: EntityTable<SupplierReturnRecord, "id">;
 
   constructor(name = "dispensary-hisab") {
     super(name);
@@ -203,6 +219,10 @@ export class DispensaryDb extends Dexie {
     // Existing tables are untouched; backfill runs once from eventService.
     this.version(5).stores({
       events: "id, deviceId, type, entityType, entityId, syncStatus, createdAt",
+    });
+    // Phase 8: supplier returns (stock back to supplier, due/cash adjusted).
+    this.version(6).stores({
+      supplierReturns: "id, supplierId, productId, batchId, businessDate, createdAt",
     });
   }
 }

@@ -29,6 +29,7 @@ import {
   type PurchaseSourceType,
 } from "../../domain/purchasePlan";
 import { searchProducts } from "../../domain/search";
+import { MemoPhotoField } from "../../components/MemoPhotoField";
 import { AddMedicineMini } from "../stock/AddMedicineMini";
 import type { Product, PurchaseUnit } from "../../domain/types";
 import { formatStockDisplay } from "../../domain/units";
@@ -73,6 +74,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
   const [paidTaka, setPaidTaka] = useState("");
   const [transportTaka, setTransportTaka] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [memoPhoto, setMemoPhoto] = useState<string | null>(null);
   const [pendingPurchase, setPendingPurchase] = useState<PurchaseRecord | null>(
     null,
   );
@@ -203,6 +205,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
     setPaidTaka("");
     setTransportTaka("");
     setInvoiceNumber("");
+    setMemoPhoto(null);
     setPendingPurchase(null);
     setAttemptId(newId("purchase"));
     setQuery("");
@@ -252,6 +255,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             totalBillPaisa: billPaisa,
             cashPaidPaisa: paidPaisa,
             invoiceNumber: invoiceNumber || null,
+            memoPhotoDataUrl: memoPhoto,
             boughtShoppingItemIds,
           })
         : await completePurchase({
@@ -265,6 +269,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             transportExpensePaisa:
               mode === "self_purchase" ? parseTaka(transportTaka) : 0,
             invoiceNumber: invoiceNumber || null,
+            memoPhotoDataUrl: memoPhoto,
             boughtShoppingItemIds,
           });
       setMessage(
@@ -311,6 +316,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
         totalBillPaisa: billPaisa,
         cashPaidPaisa: paidPaisa,
         invoiceNumber: invoiceNumber || null,
+        memoPhotoDataUrl: memoPhoto,
         pendingEntry: true,
       });
       setMessage(
@@ -337,6 +343,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
     setBillTouched(true);
     setPaidTaka(String(purchase.cashPaidPaisa / 100));
     setInvoiceNumber(purchase.invoiceNumber ?? "");
+    setMemoPhoto(purchase.memoPhotoDataUrl ?? null);
     setLines([]);
     setMessage("");
     setErrorText("");
@@ -812,6 +819,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
               className={inputCls}
             />
           </label>
+          <MemoPhotoField value={memoPhoto} onChange={setMemoPhoto} />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <button

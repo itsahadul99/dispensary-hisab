@@ -20,6 +20,7 @@ export const BACKUP_TABLES = [
   "purchases",
   "purchaseItems",
   "supplierLedger",
+  "supplierReturns",
   "cashLedger",
   "heldBills",
   "antibioticRegister",
