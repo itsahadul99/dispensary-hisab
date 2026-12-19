@@ -423,10 +423,10 @@ export function MedicineEditPanel({
               </label>
             )}
             <label className={labelCls}>
-              মেয়াদ (YYYY-MM)
+              মেয়াদ (মাস/বছর)
               <input
+                type="month"
                 className={inputCls}
-                placeholder="2027-06"
                 disabled={unknownExpiry}
                 value={expiry}
                 onChange={(e) => setExpiry(e.target.value)}

@@ -8,6 +8,10 @@ import {
   shortCartLines,
 } from '../domain/saleCart';
 import type { Batch, Product } from '../domain/types';
+import { formatStockDisplay } from '../domain/units';
+import { createTranslator } from '../i18n/translator';
+import { EN } from '../i18n/en';
+import { addShop, parseRegistry, setActiveShopLang, loadRegistry } from '../platform/shopRegistry';
 
 const asOf = new Date('2026-12-19T10:00:00+06:00');
 
@@ -132,5 +136,27 @@ describe('QA sweep 2026-12-19', () => {
     if (result.ok) {
       expect(result.plan.warningsBangla.join(' ')).toContain('দাম ০');
     }
+  });
+
+  it('stock label uses Bangla units and translates compound labels', () => {
+    expect(formatStockDisplay(22, 12, 10, 'piece').label).toBe('1 স্ট্রিপ + 12 পিস');
+    expect(formatStockDisplay(12, 12, 1, 'bottle').label).toBe('12 বোতল');
+    const tr = createTranslator(EN);
+    expect(tr.translate('1 স্ট্রিপ + 12 পিস')).toBe('1 Strip + 12 Pieces');
+    expect(tr.translate('1টি বিক্রি')).not.toContain('1 sales');
+  });
+
+  it('language is remembered per shop and inherited by new shops', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    setActiveShopLang('en', storage);
+    expect(loadRegistry(storage).shops[0].lang).toBe('en');
+    const shop = addShop({ name: 'New' }, storage);
+    expect(shop.lang).toBe('en');
+    expect(parseRegistry(store.get('hisab.shops.v1') ?? null).shops[1].lang).toBe('en');
   });
 });

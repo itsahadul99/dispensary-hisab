@@ -50,7 +50,7 @@ export function ShopsCard() {
 
   async function doDelete(shop: ShopEntry) {
     const typed = (deleteTyped[shop.id] ?? "").trim();
-    if (typed !== shop.name) return;
+    if (typed !== (shop.name || "দোকান মুছুন")) return;
     const first = await confirmDialog({
       title: `"${shop.name}" দোকান মুছবেন?`,
       message:
@@ -95,7 +95,17 @@ export function ShopsCard() {
     });
     if (!second) return;
     setBusy(true);
-    await resetCurrentShopData();
+    try {
+      await resetCurrentShopData();
+    } catch {
+      setBusy(false);
+      await confirmDialog({
+        title: "রিসেট হয়নি",
+        message: "কিছু একটা সমস্যা হয়েছে — ডাটা আগের মতোই আছে। আবার চেষ্টা করুন।",
+        confirmLabel: "ঠিক আছে",
+      });
+      return;
+    }
     window.location.reload();
   }
 
@@ -117,7 +127,17 @@ export function ShopsCard() {
     });
     if (!second) return;
     setBusy(true);
-    await resetAllShopsData();
+    try {
+      await resetAllShopsData();
+    } catch {
+      setBusy(false);
+      await confirmDialog({
+        title: "রিসেট হয়নি",
+        message: "কিছু একটা সমস্যা হয়েছে — আবার চেষ্টা করুন।",
+        confirmLabel: "ঠিক আছে",
+      });
+      return;
+    }
     if (isPinEnabled()) clearPin();
     sessionStorage.removeItem("hisab.unlocked");
     window.location.reload();
@@ -190,15 +210,15 @@ export function ShopsCard() {
                         [shop.id]: e.target.value,
                       }))
                     }
-                    placeholder={`মুছতে লিখুন: ${shop.name}`}
+                    placeholder={`মুছতে লিখুন: ${shop.name || "দোকান মুছুন"}`}
                     className="min-h-12 flex-1 rounded-xl border border-line bg-card px-3 text-base"
                   />
                   <button
                     type="button"
                     disabled={
                       busy ||
-                      (deleteTyped[shop.id] ?? "").trim() !== shop.name ||
-                      !shop.name
+                      (deleteTyped[shop.id] ?? "").trim() !==
+                      (shop.name || "দোকান মুছুন")
                     }
                     onClick={() => void doDelete(shop)}
                     className={`${btnCls} bg-red-700 text-white`}

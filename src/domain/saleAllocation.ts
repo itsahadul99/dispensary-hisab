@@ -1,4 +1,4 @@
-import { isBatchExpired } from './expiry';
+import { isBatchExpired, isValidExpiryYearMonth } from './expiry';
 import { sortBatchesFefo } from './fefo';
 import { calculateLineMrpPaisa } from './money';
 import type { Batch, Product, SaleUnit, StockMovementDraft } from './types';
@@ -67,6 +67,7 @@ export type AllocateSaleResult =
       ok: false;
       reason:
         | 'EXPIRED_STOCK_ONLY'
+        | 'QUARANTINE_ONLY'
         | 'NO_STOCK'
         | 'INSUFFICIENT_STOCK'
         | 'CONFIRM_LOOSE_FOR_STRIP'
@@ -132,7 +133,14 @@ export function allocateSale(options: AllocateSaleOptions): AllocateSaleResult {
   const hasAnyExpiredWithQty = productBatches.some(
     (b) =>
       b.quantityBaseUnits > 0 &&
+      b.status !== 'quarantined' &&
+      isValidExpiryYearMonth(b.expiryYearMonth) &&
       (b.status === 'expired' || isBatchExpired(b.expiryYearMonth, asOfDate)),
+  );
+  const hasAnyQuarantinedWithQty = productBatches.some(
+    (b) =>
+      b.quantityBaseUnits > 0 &&
+      (b.status === 'quarantined' || !isValidExpiryYearMonth(b.expiryYearMonth)),
   );
 
   const availableSellableBaseUnits = fefoBatches.reduce(
@@ -148,12 +156,18 @@ export function allocateSale(options: AllocateSaleOptions): AllocateSaleResult {
     availableSellableBaseUnits - looseAvailableBaseUnits,
   );
 
-  // Hard block when only expired stock exists (Section 9.9 / Acceptance test 7)
-  if (availableSellableBaseUnits === 0 && hasAnyExpiredWithQty) {
+  // Hard block when only quarantined/expired stock exists.
+  if (
+    availableSellableBaseUnits === 0 &&
+    (hasAnyExpiredWithQty || hasAnyQuarantinedWithQty)
+  ) {
+    const quarantineOnly = hasAnyQuarantinedWithQty && !hasAnyExpiredWithQty;
     return {
       ok: false,
-      reason: 'EXPIRED_STOCK_ONLY',
-      messageBangla: 'মেয়াদ শেষ, বিক্রি হবে না',
+      reason: quarantineOnly ? 'QUARANTINE_ONLY' : 'EXPIRED_STOCK_ONLY',
+      messageBangla: quarantineOnly
+        ? 'মেয়াদ জানা নেই (কোয়ারেন্টিন) — স্টক স্ক্রিনে মেয়াদ ঠিক করলে বিক্রি করা যাবে'
+        : 'মেয়াদ শেষ, বিক্রি হবে না',
       requestedBaseUnits,
       availableSellableBaseUnits: 0,
       sealedAvailableBaseUnits: 0,

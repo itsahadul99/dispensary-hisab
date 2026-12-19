@@ -446,7 +446,7 @@ export function StockShellView({
               : ""}
             {f.key === "near_expiry" ? ` (${buckets.within90.length})` : ""}
             {f.key === "expired" ? ` (${buckets.expired.length})` : ""}
-            {f.key === "quarantine" ? ` (${buckets.quarantined.length})` : ""}
+            {f.key === "quarantine" ? ` (${buckets.quarantined.length + buckets.unknownExpiry.filter((e) => !e.isQuarantined).length})` : ""}
           </button>
         ))}
       </div>

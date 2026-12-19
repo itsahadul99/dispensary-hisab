@@ -78,7 +78,7 @@ describe('Sale allocation & cut-strip math (Section 9 & 20)', () => {
     expect(alloc.newLooseBaseUnits).toBe(7);
     expect(alloc.stripsOpened).toBe(1);
     expect(formatStockDisplay(alloc.newTotalBaseUnits, alloc.newLooseBaseUnits, 10, 'piece').label).toBe(
-      '11 strip + 7 piece',
+      '11 স্ট্রিপ + 7 পিস',
     );
   });
 
@@ -99,7 +99,7 @@ describe('Sale allocation & cut-strip math (Section 9 & 20)', () => {
     expect(alloc.newLooseBaseUnits).toBe(2);
     expect(alloc.stripsOpened).toBe(0);
     expect(formatStockDisplay(alloc.newTotalBaseUnits, alloc.newLooseBaseUnits, 10, 'piece').label).toBe(
-      '11 strip + 2 piece',
+      '11 স্ট্রিপ + 2 পিস',
     );
   });
 
@@ -120,7 +120,7 @@ describe('Sale allocation & cut-strip math (Section 9 & 20)', () => {
     expect(alloc.newLooseBaseUnits).toBe(7);
     expect(alloc.stripsOpened).toBe(1);
     expect(formatStockDisplay(alloc.newTotalBaseUnits, alloc.newLooseBaseUnits, 10, 'piece').label).toBe(
-      '10 strip + 7 piece',
+      '10 স্ট্রিপ + 7 পিস',
     );
   });
 
@@ -141,7 +141,7 @@ describe('Sale allocation & cut-strip math (Section 9 & 20)', () => {
     expect(alloc.newLooseBaseUnits).toBe(7);
     expect(alloc.usedLooseFallback).toBe(false);
     expect(formatStockDisplay(alloc.newTotalBaseUnits, alloc.newLooseBaseUnits, 10, 'piece').label).toBe(
-      '10 strip + 7 piece',
+      '10 স্ট্রিপ + 7 পিস',
     );
   });
 
@@ -360,6 +360,6 @@ describe('Sale allocation & cut-strip math (Section 9 & 20)', () => {
     expect(res.allocations[0].newTotalBaseUnits).toBe(6);
     expect(res.allocations[0].newLooseBaseUnits).toBe(0);
     expect(res.totalMrpPaisa).toBe(7000);
-    expect(formatStockDisplay(6, 0, 1, 'bottle').label).toBe('6 bottle');
+    expect(formatStockDisplay(6, 0, 1, 'bottle').label).toBe('6 বোতল');
   });
 });

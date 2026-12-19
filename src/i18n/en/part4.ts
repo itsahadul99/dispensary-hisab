@@ -35,7 +35,6 @@ export const PART4: Dictionary = {
   "মেমোর ছবি": "Memo photo",
   "মেমোর ছবি তুলুন": "Take memo photo",
   "মেমোর ছবি বড়": "Memo photo too large",
-  "মেয়াদ (YYYY-MM)": "Expiry (YYYY-MM)",
   "মেয়াদ (মাস/বছর) *": "Expiry (month/year) *",
   "মেয়াদ ৩০ দিনের মধ্যে": "Expires within 30 days",
   "মেয়াদ ৬০ দিনের মধ্যে": "Expires within 60 days",

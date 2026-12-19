@@ -93,6 +93,7 @@ export type SalePlanResult =
         | 'EMPTY_CART'
         | 'PRODUCT_NOT_FOUND'
         | 'EXPIRED_STOCK_ONLY'
+        | 'QUARANTINE_ONLY'
         | 'NO_STOCK'
         | 'INSUFFICIENT_STOCK'
         | 'CONFIRM_LOOSE_FOR_STRIP'

@@ -1,4 +1,4 @@
-import { evaluateExpiry, isValidExpiryYearMonth } from "./expiry";
+import { evaluateExpiry, isValidExpiryYearMonth, summarizeProductStock } from "./expiry";
 import { assertIntegerPaisa } from "./money";
 import { calculatePurchaseLineCost } from "./supplierDue";
 import type { Batch, Product, PurchaseUnit } from "./types";
@@ -414,13 +414,12 @@ export function buildShoppingList(
   lastCostPerBaseUnitByProduct: ReadonlyMap<string, number> = new Map(),
 ): ShoppingListEntry[] {
   const stockByProduct = new Map<string, number>();
-  for (const batch of batches) {
-    if (batch.status === "active") {
-      stockByProduct.set(
-        batch.productId,
-        (stockByProduct.get(batch.productId) ?? 0) + batch.quantityBaseUnits,
-      );
-    }
+  for (const product of products) {
+    stockByProduct.set(
+      product.id,
+      summarizeProductStock(batches.filter((b) => b.productId === product.id))
+        .sellableBaseUnits,
+    );
   }
   const manualByProduct = new Map(manualItems.map((m) => [m.productId, m]));
   const entries: ShoppingListEntry[] = [];

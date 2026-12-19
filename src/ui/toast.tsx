@@ -46,7 +46,7 @@ export function ToastHost() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-3 lg:bottom-6"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-3 lg:bottom-6"
     >
       {items.map((t) => (
         <div
@@ -69,7 +69,7 @@ export function ToastHost() {
             type="button"
             aria-label="বন্ধ করুন"
             onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))}
-            className="grid min-h-10 min-w-10 place-items-center"
+            className="grid min-h-12 min-w-12 place-items-center"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>

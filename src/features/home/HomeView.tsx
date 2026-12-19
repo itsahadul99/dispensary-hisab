@@ -234,7 +234,11 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 
       {/* Only what needs attention: zeros are hidden, nothing = reassurance. */}
       <section aria-label="সতর্কতা">
-        {attention.length === 0 ? (
+        {!counts ? (
+          <div className="rounded-2xl border border-line bg-card p-4">
+            <p className="text-lg font-bold text-ink2">লোড হচ্ছে…</p>
+          </div>
+        ) : attention.length === 0 ? (
           <div className="flex items-center gap-3 rounded-2xl border border-line bg-accentsoft p-4">
             <CheckCircle2 className="h-7 w-7 shrink-0 text-accentdark" aria-hidden="true" />
             <p className="text-lg font-bold text-accentdark">
