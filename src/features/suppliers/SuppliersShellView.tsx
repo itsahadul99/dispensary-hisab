@@ -1,7 +1,9 @@
 import { Collapsible } from "../../ui/Collapsible";
 import { confirmDialog } from "../../ui/dialogs";
-import { getCashDayView } from "../../db/cashService";
-import { cashOutWarnings } from "../../domain/onboarding";
+import { confirmCashGate } from "../../ui/cashGate";
+import { useEscape } from "../../ui/useEscape";
+import { supplierTotals } from "../../domain/purchasePlan";
+import { planSupplierReturn } from "../../domain/supplierReturn";
 import { EmptyState } from "../../ui/EmptyState";
 import { toast } from "../../ui/toast";
 import { dateLocale } from "../../i18n";
@@ -69,12 +71,14 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
   const [returnUnit, setReturnUnit] = useState<"piece" | "strip">("strip");
   const [returnSettlement, setReturnSettlement] =
     useState<SupplierReturnSettlement>("due_reduction");
-  const [returnReason, setReturnReason] =
-    useState<SupplierReturnReason>("expiry");
+  const [returnReason, setReturnReason] = useState<SupplierReturnReason | "">(
+    "",
+  );
   const [returnAttemptId, setReturnAttemptId] = useState(() =>
     newId("supplier-return"),
   );
   const [memoFull, setMemoFull] = useState<string | null>(null);
+  useEscape(memoFull !== null, () => setMemoFull(null));
 
   const { data: balances } = useLiveData(() => listSupplierBalances());
   const { data: history } = useLiveData(
@@ -87,10 +91,8 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
     [returnFor],
   );
   const rows = balances ?? [];
-  const totalDuePaisa = rows.reduce(
-    (s, r) => s + Math.max(0, r.balancePaisa),
-    0,
-  );
+  const totals = supplierTotals(rows);
+  const totalDuePaisa = totals.grossDuePaisa;
 
   async function handleAddSupplier() {
     if (!newName.trim()) return;
@@ -122,33 +124,14 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
       return;
     }
     if (savingId) return;
-    const drawer = (await getCashDayView()).summary.expectedCashPaisa;
-    const warnings = cashOutWarnings({
-      drawerPaisa: drawer,
-      cashOutPaisa: amountPaisa,
-      billPaisa: balancePaisa,
-    });
-    if (warnings.length > 0) {
-      const parts: string[] = [];
-      if (warnings.includes("exceeds_drawer"))
-        parts.push(
-          `ড্রয়ারে আছে ${formatTaka(drawer)}, কিন্তু দিচ্ছেন ${formatTaka(amountPaisa)} — ড্রয়ার ঋণাত্মক হয়ে যাবে। শুরুর ক্যাশ দেওয়া হয়েছে তো?`,
-        );
-      if (warnings.includes("exceeds_bill"))
-        parts.push(
-          balancePaisa > 0
-            ? `বাকি ${formatTaka(balancePaisa)}, দিচ্ছেন ${formatTaka(amountPaisa)} — বাড়তি ${formatTaka(amountPaisa - balancePaisa)} অগ্রিম যাবে।`
-            : `এই সরবরাহকারীর বাকি নাই — পুরো ${formatTaka(amountPaisa)} অগ্রিম যাবে।`,
-        );
-      const ok = await confirmDialog({
-        title: "পরিমাণ ঠিক আছে তো?",
-        message: parts.join("\n"),
-        confirmLabel: "হ্যাঁ, দিন",
-        cancelLabel: "না, ফিরে যাই",
-        tone: "danger",
-      });
-      if (!ok) return;
-    }
+    if (
+      !(await confirmCashGate({
+        cashOutPaisa: amountPaisa,
+        billPaisa: balancePaisa,
+        paidTotalPaisa: amountPaisa,
+      }))
+    )
+      return;
     setSavingId(supplierId);
     setErrorText("");
     try {
@@ -187,7 +170,19 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
     const qty = Number.parseInt(returnQty || "0", 10);
     const baseQty = returnUnit === "strip" ? qty * entry.piecesPerStrip : qty;
     if (!Number.isFinite(baseQty) || baseQty <= 0) { setErrorText("ফেরতের পরিমাণ দিন"); return; }
+    if (!returnReason) { setErrorText("ফেরতের কারণ বাছুন"); return; }
     if (savingId) return;
+    const planned = planSupplierReturn(entry.batch, baseQty, returnSettlement);
+    if (!planned.ok) { setErrorText(planned.messageBangla); return; }
+    if (!(await confirmCashGate({}))) return;
+    const okReturn = await confirmDialog({
+      title: "ফেরত নিশ্চিত করবেন?",
+      message: `${entry.productName} · ব্যাচ ${entry.batch.batchNumber ?? "জানা নাই"} · মেয়াদ ${entry.batch.expiryYearMonth || "জানা নাই"}\nপরিমাণ ${baseQty} পিস · মূল্য ${formatTaka(planned.plan.valuePaisa)}\nকারণ: ${RETURN_REASON_LABELS[returnReason]}\n${returnSettlement === "cash_refund" ? "নগদ টাকা ফেরত পেয়েছেন" : "বাকি থেকে কমবে"}`,
+      confirmLabel: "হ্যাঁ, ফেরত দিন",
+      cancelLabel: "না, ফিরে যাই",
+      tone: "danger",
+    });
+    if (!okReturn) return;
     setSavingId(supplierId);
     setErrorText("");
     try {
@@ -197,16 +192,19 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
         batchId: entry.batch.id,
         quantityBaseUnits: baseQty,
         settlement: returnSettlement,
-        reason: returnReason,
+        reason: returnReason as SupplierReturnReason,
       });
       setMessage(
         tr(`${supplierName} কে ${entry.productName} ফেরত হয়েছে, মূল্য ${formatTaka(result.record.valuePaisa)}`) +
           (returnSettlement === "cash_refund"
             ? tr(" — নগদ ফেরত পেয়েছেন")
-            : tr(` — বাকি এখন ${formatTaka(Math.max(0, result.balanceAfterPaisa))}`)),
+            : result.balanceAfterPaisa < 0
+              ? tr(` — অগ্রিম এখন ${formatTaka(-result.balanceAfterPaisa)}`)
+              : tr(` — বাকি এখন ${formatTaka(result.balanceAfterPaisa)}`)),
       );
       setReturnQty("");
       setReturnBatchId("");
+      setReturnReason("");
       setReturnAttemptId(newId("supplier-return"));
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "ফেরত সেভ হয়নি");
@@ -230,6 +228,11 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
         <p className="mt-1 text-3xl font-bold text-warnink tabular-nums">
           {formatTaka(totalDuePaisa)}
         </p>
+        {totals.advancePaisa > 0 ? (
+          <p className="mt-1 text-base font-bold text-warnink tabular-nums">
+            অগ্রিম দেওয়া আছে {formatTaka(totals.advancePaisa)} ({totals.advanceCount} জনের কাছে) · নিট বাকি {formatTaka(totals.netDuePaisa)}
+          </p>
+        ) : null}
       </div>
 
       <Collapsible title="+ নতুন সরবরাহকারী যোগ করুন" summary="নাম, ফোন, আগের বাকি">
@@ -277,8 +280,8 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
             key={row.supplierId}
             className="rounded-2xl border border-line bg-card p-4 "
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 break-words">
                 <p className="text-lg font-bold text-ink">{row.name}</p>
                 <p className="text-base text-ink3">
                   {row.phone ? `ফোন ${row.phone} • ` : ""}
@@ -291,7 +294,7 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                 </p>
               </div>
               <p
-                className={`text-xl font-bold tabular-nums ${
+                className={`shrink-0 text-xl font-bold tabular-nums ${
                   row.balancePaisa > 0
                     ? "text-warnink"
                     : row.balancePaisa < 0
@@ -415,8 +418,10 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                   <option value="">কোন ওষুধ ফেরত দেবেন?</option>
                   {(returnable ?? []).map((r) => (
                     <option key={r.batch.id} value={r.batch.id}>
-                      {r.productName} · মেয়াদ {r.batch.expiryYearMonth} · স্টক {r.batch.quantityBaseUnits} পিস
+                      {r.productName} · ব্যাচ {r.batch.batchNumber ?? "জানা নাই"} · মেয়াদ {r.batch.expiryYearMonth || "জানা নাই"} · স্টক {r.batch.quantityBaseUnits} পিস
                       {r.batch.looseQuantityBaseUnits > 0 ? ` (খোলা ${r.batch.looseQuantityBaseUnits})` : ""}
+                      {` · কেনা ${new Date(r.batch.createdAt).toLocaleDateString(dateLocale())}`}
+                      {r.batch.costPerBaseUnitPaisa != null ? ` · পিস খরচ ${formatTaka(r.batch.costPerBaseUnitPaisa)}` : ""}
                     </option>
                   ))}
                 </select>
@@ -429,6 +434,7 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                   </select>
                 </div>
                 <select value={returnReason} onChange={(e) => setReturnReason(e.target.value as SupplierReturnReason)} className={inputCls}>
+                  <option value="">ফেরতের কারণ বাছুন</option>
                   {Object.entries(RETURN_REASON_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
@@ -469,9 +475,9 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                 {(history ?? []).map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex items-center justify-between rounded-xl bg-raised px-4 py-2 text-base"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-raised px-4 py-2 text-base"
                   >
-                    <span className="font-semibold text-ink">
+                    <span className="min-w-0 break-words font-semibold text-ink">
                       {entry.labelBangla}
                       <span className="block text-base font-medium text-ink3">
                         {new Date(entry.createdAt).toLocaleString(dateLocale())}
@@ -482,7 +488,7 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                         </button>
                       )}
                     </span>
-                    <span className="text-right font-bold tabular-nums">
+                    <span className="shrink-0 text-right font-bold tabular-nums">
                       {formatTaka(entry.amountPaisa)}
                       <span
                         className={`block text-base ${entry.balanceDeltaPaisa > 0 ? "text-warnink" : "text-accentdark"}`}

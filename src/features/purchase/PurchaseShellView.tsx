@@ -1,7 +1,7 @@
 import { Collapsible } from "../../ui/Collapsible";
 import { confirmDialog } from "../../ui/dialogs";
-import { getCashDayView } from "../../db/cashService";
-import { cashOutWarnings } from "../../domain/onboarding";
+import { confirmCashGate } from "../../ui/cashGate";
+import { summarizeProductStock } from "../../domain/expiry";
 import { toast } from "../../ui/toast";
 import { dateLocale } from "../../i18n";
 import { tr } from "../../i18n";
@@ -126,22 +126,24 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
   const batches = data?.batches ?? [];
   const stockByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const b of batches)
-      if (b.status === "active")
-        map.set(b.productId, (map.get(b.productId) ?? 0) + b.quantityBaseUnits);
+    for (const product of products)
+      map.set(
+        product.id,
+        summarizeProductStock(batches.filter((b) => b.productId === product.id))
+          .sellableBaseUnits,
+      );
     return map;
-  }, [batches]);
+  }, [products, batches]);
   const looseByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const b of batches)
-      if (b.status === "active")
-        map.set(
-          b.productId,
-          (map.get(b.productId) ?? 0) +
-            Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits),
-        );
+    for (const product of products)
+      map.set(
+        product.id,
+        summarizeProductStock(batches.filter((b) => b.productId === product.id))
+          .looseSellableBaseUnits,
+      );
     return map;
-  }, [batches]);
+  }, [products, batches]);
   const productById = useMemo(
     () => new Map(products.map((p) => [p.id, p])),
     [products],
@@ -269,37 +271,37 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
   async function confirmCashOut(): Promise<boolean> {
     const transport = mode === "self_purchase" ? parseTaka(transportTaka) : 0;
     // Completing a pending purchase: cash already left the drawer at
-    // quick-receive time; only any extra paid now is new cash-out.
+    // quick-receive time; only any extra paid now is new cash-out, but the
+    // advance check uses the total paid against the bill.
     const alreadyPaid = pendingPurchase?.cashPaidPaisa ?? 0;
     const cashOut = Math.max(0, paidPaisa - alreadyPaid) + transport;
-    if (cashOut <= 0) return true;
-    const drawer = (await getCashDayView()).summary.expectedCashPaisa;
-    const warnings = cashOutWarnings({
-      drawerPaisa: drawer,
+    return confirmCashGate({
       cashOutPaisa: cashOut,
       billPaisa,
-    });
-    if (warnings.length === 0) return true;
-    const parts: string[] = [];
-    if (warnings.includes("exceeds_drawer"))
-      parts.push(
-        `ড্রয়ারে আছে ${formatTaka(drawer)}, কিন্তু নগদ দিচ্ছেন ${formatTaka(cashOut)} — ড্রয়ার ঋণাত্মক হয়ে যাবে। শুরুর ক্যাশ দেওয়া হয়েছে তো?`,
-      );
-    if (warnings.includes("exceeds_bill"))
-      parts.push(
-        `বিল ${formatTaka(billPaisa)}, নগদ দিচ্ছেন ${formatTaka(paidPaisa)} — বাড়তি ${formatTaka(paidPaisa - billPaisa)} সরবরাহকারীর কাছে অগ্রিম যাবে।`,
-      );
-    return confirmDialog({
-      title: "নগদ পরিমাণ ঠিক আছে তো?",
-      message: parts.join("\n"),
-      confirmLabel: "হ্যাঁ, সেভ করুন",
-      cancelLabel: "না, ফিরে যাই",
-      tone: "danger",
+      paidTotalPaisa: paidPaisa,
     });
   }
 
   async function handleDone() {
     if (saving || lines.length === 0) return;
+    const zeroLines = lineInputs.filter((l) => l.lineTotalCostPaisa === 0);
+    if (zeroLines.length > 0) {
+      const ok = await confirmDialog({
+        title: "দাম ০ টাকা?",
+        message:
+          "কোনো ওষুধের দাম দেওয়া হয়নি। ফ্রি/স্যাম্পল হলে সেভ করুন — স্টক ০ দামে ঢুকবে, লাভের হিসাব ঠিক থাকবে না। দাম জানা থাকলে ফিরে গিয়ে দাম দিন।",
+        confirmLabel: "ফ্রি হিসেবে সেভ করুন",
+        cancelLabel: "না, দাম দেব",
+        tone: "danger",
+      });
+      if (!ok) return;
+      if (!hasSupplier) {
+        setErrorText(
+          "ফ্রি ওষুধের জন্য সরবরাহকারীর নাম দিন — পরে ইতিহাস ও ফেরতে লাগবে",
+        );
+        return;
+      }
+    }
     if (!(await confirmCashOut())) return;
     setSaving(true);
     setErrorText("");
@@ -419,10 +421,10 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
           { value: "box", label: "বক্স" },
           { value: "piece", label: "পিস" },
         ]
-      : [{ value: product.baseUnit, label: product.baseUnit }];
+      : [{ value: product.baseUnit, label: product.baseUnit === "piece" ? "পিস" : product.baseUnit }];
 
   return (
-    <div className={`space-y-4 ${lines.length > 0 ? "pb-28 lg:pb-0" : ""}`}>
+    <div className={`space-y-4 ${lines.length > 0 ? "pb-44 lg:pb-0" : ""}`}>
       <ScreenHeader
         title="কেনা"
         subtitle="SR (কোম্পানির লোক) ডেলিভারি ও নিজে কেনার হিসাব"
@@ -480,7 +482,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={() => setMode("sr_delivery")}
+            onClick={() => { setMode("sr_delivery"); setTransportTaka(""); }}
             className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-4 text-base font-bold transition-colors ${
               mode === "sr_delivery"
                 ? "border-warnink bg-warnbg text-warnink"
@@ -508,7 +510,10 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       {/* Supplier: recent one-tap chips, optional unless due */}
       <section className="rounded-2xl border border-line bg-card p-4 ">
         <h3 className="mb-2 text-base font-bold text-ink">
-          সরবরাহকারী {duePaisa !== 0 ? "(বাকি থাকলে লাগবে)" : "(না দিলেও চলবে)"}
+          {mode === "sr_delivery"
+            ? "SR / কোম্পানি"
+            : "যে দোকান থেকে কিনলেন"}{" "}
+          {duePaisa !== 0 ? "(বাকি থাকলে লাগবে)" : "(না দিলেও চলবে, দিলে ইতিহাস ও ফেরত সহজ হবে)"}
         </h3>
         <div className="flex flex-wrap gap-2">
           {(data?.suppliers ?? []).slice(0, 8).map((supplier) => (
@@ -538,7 +543,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
           <input
             value={newSupplierName}
             onChange={(e) => setNewSupplierName(e.target.value)}
-            placeholder="নতুন সরবরাহকারী / দোকানের নাম"
+            placeholder={mode === "sr_delivery" ? "নতুন SR / কোম্পানির নাম" : "দোকানের নাম"}
             className={`${inputCls} mt-2`}
           />
         )}
@@ -550,7 +555,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
           value={query}
           onChange={setQuery}
           inputRef={searchRef}
-          placeholder="ওষুধ খুঁজুন (nepa, paracitamol...)"
+          placeholder="ওষুধ খুঁজুন (যেমন: napa, paracetamol)"
         />
         {recentProducts.length > 0 && !query.trim() && (
           <div className="mt-2 flex flex-wrap gap-2">
@@ -576,7 +581,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
               >
                 <span className="font-semibold text-ink">
                   {product.brandName} {product.strength}
-                  {product.isDemo ? " · Demo" : ""}
+                  {product.isDemo ? " · ডেমো" : ""}
                 </span>
                 <span className="text-base text-ink3 tabular-nums">
                   স্টক{" "}
@@ -700,7 +705,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                     {product.brandName} {product.strength}
                     {planned && planned.freeBaseUnits > 0 && (
                       <span className="ml-2 rounded-lg bg-accentsoft px-2 py-0.5 text-base font-bold text-accentdark">
-                        বোনাসসহ {planned.totalBaseUnits} {product.baseUnit}
+                        বোনাসসহ {planned.totalBaseUnits} {product.baseUnit === "piece" ? "পিস" : product.baseUnit}
                       </span>
                     )}
                   </p>
@@ -822,10 +827,10 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                 ) : null}
                 {planned && (
                   <p className="mt-2 text-base text-ink2 tabular-nums">
-                    স্টকে যোগ হবে {planned.totalBaseUnits} {product.baseUnit}
+                    স্টকে যোগ হবে {planned.totalBaseUnits} {product.baseUnit === "piece" ? "পিস" : product.baseUnit}
                     {planned.effectiveCostPerStripPaisa != null
                       ? ` · প্রতি স্ট্রিপ খরচ ${formatTaka(planned.effectiveCostPerStripPaisa)}`
-                      : ` · প্রতি ${product.baseUnit} খরচ ${formatTaka(planned.costPerBaseUnitPaisa)}`}
+                      : ` · প্রতি ${product.baseUnit === "piece" ? "পিস" : product.baseUnit} খরচ ${formatTaka(planned.costPerBaseUnitPaisa)}`}
                     {planned.nearExpiryWarning
                       ? " · সাবধান: মেয়াদ খুব কাছে"
                       : ""}
@@ -900,26 +905,27 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                 : "বাকি নাই"}
           </span>
         </div>
+        {mode === "self_purchase" && !pendingPurchase && (
+          <label className="mt-3 block">
+            <span className="mb-1 block text-base font-semibold text-ink2">
+              যাতায়াত খরচ (টাকা, না থাকলে ০)
+            </span>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={transportTaka}
+              placeholder="0"
+              onChange={(e) => setTransportTaka(e.target.value)}
+              className={inputCls}
+            />
+          </label>
+        )}
         <details className="mt-3 rounded-xl bg-raised px-3 py-2">
           <summary className="flex min-h-12 cursor-pointer items-center select-none py-2 text-base font-bold text-accentdark">
-            মেমো, ছবি, যাতায়াত খরচ (দরকার হলে)
+            মেমো নম্বর ও ছবি (দরকার হলে)
           </summary>
           <div className="grid grid-cols-1 gap-3 pb-2 sm:grid-cols-2">
-          {mode === "self_purchase" && !pendingPurchase && (
-            <label className="block">
-              <span className="mb-1 block text-base font-semibold text-ink2">
-                যাতায়াত খরচ (টাকা)
-              </span>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={transportTaka}
-                placeholder="0"
-                onChange={(e) => setTransportTaka(e.target.value)}
-                className={inputCls}
-              />
-            </label>
-          )}
+
           <label className="block">
             <span className="mb-1 block text-base font-semibold text-ink2">
               মেমো নম্বর (না থাকলে খালি)
@@ -947,7 +953,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
 
 
       {lines.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+1px)] z-20 border-t-2 border-accent bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t-2 border-accent bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-base font-semibold text-ink2">

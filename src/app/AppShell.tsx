@@ -162,8 +162,14 @@ export function AppShell({
               </h1>
               <p className="hidden truncate text-base text-ink2 sm:block">
                 {todayFormatted}
+                {names?.owner ? ` • মালিক: ${names.owner}` : ""}
                 {names?.device ? ` • ${names.device}` : ""}
               </p>
+              {names?.owner ? (
+                <p className="truncate text-base text-ink2 sm:hidden">
+                  মালিক: {names.owner}
+                </p>
+              ) : null}
             </div>
           </button>
 
@@ -191,7 +197,7 @@ export function AppShell({
                   select.value = getLang();
                 }
               }}
-              className="hidden min-h-12 w-[5.6rem] rounded-xl border border-line bg-card px-2 text-base font-bold text-ink sm:block"
+              className="hidden min-h-12 w-28 rounded-xl border border-line bg-card px-2 text-base font-bold text-ink sm:block"
             >
               <option value="bn">বাংলা</option>
               <option value="en">English</option>
@@ -205,13 +211,13 @@ export function AppShell({
         <div aria-hidden="true" className="strip-edge bg-accent" />
       </header>
 
-      <div className="mx-auto flex max-w-[1600px] gap-6 px-3 pt-4 pb-24 sm:px-6 lg:pb-8 xl:gap-8 xl:px-8">
+      <div className="mx-auto flex max-w-[1600px] gap-6 px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:pb-8 xl:gap-8 xl:px-8">
         {/* Laptop Sidebar Navigation */}
         <aside
           aria-label="সাইডবার মেনু"
           className="hidden w-64 shrink-0 lg:block xl:w-72"
         >
-          <nav className="sticky top-20 space-y-4 rounded-2xl border border-line bg-card p-3 ">
+          <nav className="sticky top-24 space-y-4 rounded-2xl border border-line bg-card p-3 ">
             <div className="space-y-1">
               {PRIMARY_NAV.map((item) => {
                 const Icon = item.icon;
@@ -221,10 +227,11 @@ export function AppShell({
                     key={item.id}
                     type="button"
                     onClick={() => onNavigate(item.id)}
-                    className={`flex min-h-12 w-full items-center justify-between rounded-xl px-3.5 text-lg font-semibold transition-colors ${
+                    aria-current={active ? "page" : undefined}
+                    className={`flex min-h-12 w-full items-center justify-between rounded-xl border-l-4 px-3.5 text-lg font-semibold transition-colors ${
                       active
-                        ? "bg-accentsoft text-accentdark"
-                        : "text-ink2 hover:bg-raised"
+                        ? "border-accent bg-accentsoft font-bold text-accentdark"
+                        : "border-transparent text-ink2 hover:bg-raised"
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -257,10 +264,11 @@ export function AppShell({
                       key={item.id}
                       type="button"
                       onClick={() => onNavigate(item.id)}
-                      className={`flex min-h-12 w-full items-center justify-between rounded-xl px-3.5 text-lg font-semibold transition-colors ${
+                      aria-current={active ? "page" : undefined}
+                      className={`flex min-h-12 w-full items-center justify-between rounded-xl border-l-4 px-3.5 text-lg font-semibold transition-colors ${
                         active
-                          ? "bg-accentsoft text-accentdark"
-                          : "text-ink2 hover:bg-raised"
+                          ? "border-accent bg-accentsoft font-bold text-accentdark"
+                          : "border-transparent text-ink2 hover:bg-raised"
                       }`}
                     >
                       <span className="flex items-center gap-3">
@@ -290,7 +298,7 @@ export function AppShell({
                 F2 বিক্রি • F3 স্টক • F4 কেনা • F5 হিসাব • Esc হোম
               </p>
               <p className="mt-1">
-                Ctrl+K সার্চ • Ctrl+Enter Done • Ctrl+1–8 স্ক্রিন
+                Ctrl+K সার্চ • Ctrl+Enter বিক্রি শেষ • Ctrl+1–8 স্ক্রিন
               </p>
             </div>
           </nav>
@@ -306,7 +314,7 @@ export function AppShell({
       {/* Android-first Bottom Navigation Bar */}
       <nav
         aria-label="নিচের মেনু"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <div className="mx-auto grid max-w-xl grid-cols-5">
           {PRIMARY_NAV.map((item) => {
@@ -317,6 +325,7 @@ export function AppShell({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
+                aria-current={active ? "page" : undefined}
                 className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-[15px] font-semibold transition-colors ${
                   active ? "text-accentdark" : "text-ink2 hover:text-ink"
                 }`}

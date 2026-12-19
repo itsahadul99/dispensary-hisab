@@ -648,6 +648,9 @@ export async function listSupplierHistory(
       labelBangla:
         (purchase.sourceType === "sr_delivery" ? tr("SR কেনা") : tr("নিজে কেনা")) +
         (purchase.status === "pending_entry" ? tr(" (এন্ট্রি বাকি)") : "") +
+        (purchase.totalBillPaisa === 0 && purchase.status === "completed"
+          ? tr(" (ফ্রি/স্যাম্পল)")
+          : "") +
         (purchase.invoiceNumber
           ? tr(` · মেমো ${purchase.invoiceNumber}`)
           : tr(" · মেমো নাই")),

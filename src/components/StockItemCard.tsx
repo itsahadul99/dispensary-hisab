@@ -82,14 +82,14 @@ export function StockItemCard({
             expiryYearMonth={expiryYearMonth}
           />
         ) : expiryYearMonth === null ? (
-          <span className="rounded-full bg-warnbg px-2.5 py-1 text-base font-bold text-warnink">
+          <span className="inline-flex min-h-11 items-center rounded-full bg-warnbg px-3 py-1 text-base font-bold text-warnink">
             মেয়াদ জানা নাই
           </span>
         ) : null}
         {badges.map((badge) => (
           <span
             key={badge.label}
-            className={`rounded-full px-2.5 py-1 text-base font-bold ${badgeCls[badge.tone]}`}
+            className={`inline-flex min-h-11 items-center rounded-full px-3 py-1 text-base font-bold ${badgeCls[badge.tone]}`}
           >
             {badge.label}
           </span>
@@ -132,6 +132,16 @@ export function ProductStockCard({
   if (product.isAntibiotic)
     badges.push({ label: "অ্যান্টিবায়োটিক", tone: "danger" });
   if (row.isLowStock) badges.push({ label: "স্টক কম", tone: "danger" });
+  if (row.quarantinedBaseUnits > 0)
+    badges.push({
+      label: `কোয়ারেন্টিনে ${row.quarantinedBaseUnits} পিস (মেয়াদ জানা নেই)`,
+      tone: "warn",
+    });
+  if (row.expiredBaseUnits > 0)
+    badges.push({
+      label: `মেয়াদ শেষ ${row.expiredBaseUnits} পিস`,
+      tone: "danger",
+    });
   return (
     <StockItemCard
       title={`${product.brandName} ${product.strength} ${product.dosageForm}`}
@@ -142,7 +152,7 @@ export function ProductStockCard({
             product.defaultMrpPerStripPaisa ??
               product.defaultMrpPerBaseUnitPaisa,
           )}
-          {product.piecesPerStrip > 1 ? "/strip" : ""}
+          {product.piecesPerStrip > 1 ? "/স্ট্রিপ" : ""}
           {extraMeta ? <> • {extraMeta}</> : null}
         </>
       }

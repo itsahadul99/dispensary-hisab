@@ -9,6 +9,7 @@ import {
   switchShop,
 } from "../platform/shopRegistry";
 import { confirmDialog } from "../ui/dialogs";
+import { useEscape } from "../ui/useEscape";
 import { toast } from "../ui/toast";
 import {
   modalBackdropCls,
@@ -36,6 +37,7 @@ export function ShopSwitcher({
   const [name, setName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const current = activeShop(registry);
+  useEscape(creating, () => setCreating(false));
 
   async function onSwitch(shopId: string) {
     if (shopId === current.id) return;
@@ -50,6 +52,9 @@ export function ShopSwitcher({
     }
     if (!(await confirmLeave())) return;
     addShop({ name, ownerName });
+    // Land on Home so the first-launch wizard for the new shop shows at
+    // once, instead of staying on whatever screen the owner was on.
+    window.location.hash = "#/home";
     window.location.reload();
   }
 
@@ -113,13 +118,23 @@ export function ShopSwitcher({
             onClick={(e) => e.stopPropagation()}
             className={`${modalPanelCls} max-w-xl`}
           >
-            <div className="shrink-0">
+            <div className="flex shrink-0 items-start justify-between gap-2">
+              <div>
               <h2 className="text-2xl font-bold text-ink">নতুন দোকান খুলুন</h2>
               <p className="mt-1 text-base text-ink2">
                 নতুন দোকানের হিসাব একদম আলাদা থাকবে — আগের দোকানের ওষুধ,
                 বিক্রি, বাকি কিছুই মিশবে না। উপরের তালিকা থেকে যেকোনো সময়
                 দোকান বদলাতে পারবেন।
               </p>
+              </div>
+              <button
+                type="button"
+                aria-label="বন্ধ করুন"
+                onClick={() => setCreating(false)}
+                className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-xl border-2 border-line text-xl font-bold"
+              >
+                ×
+              </button>
             </div>
             <div className={modalBodyCls}>
             <label className="block text-base font-bold text-ink2">

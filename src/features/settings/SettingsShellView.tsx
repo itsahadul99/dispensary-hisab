@@ -194,7 +194,7 @@ export function SettingsShellView({
       downloadTextFile(filename, csv, "text/csv;charset=utf-8");
       setMessage(`${filename} ডাউনলোড হয়েছে`);
     } catch (error) {
-      fail(error, "CSV তৈরি হয়নি");
+      fail(error, "তালিকা ফাইল তৈরি হয়নি");
     } finally {
       setBusy(false);
     }
@@ -276,9 +276,9 @@ export function SettingsShellView({
     try {
       const summary = await mergeImportBackup(pendingMerge);
       setPendingMerge(null);
-      setMessage(`মার্জ হয়ে গেছে। ${mergeSummaryBangla(summary)}`);
+      setMessage(`দুই ডিভাইসের হিসাব মেলানো হয়ে গেছে। ${mergeSummaryBangla(summary)}`);
     } catch (error) {
-      fail(error, "মার্জ হয়নি — বর্তমান ডাটা আগের মতোই আছে");
+      fail(error, "হিসাব মেলানো হয়নি — বর্তমান ডাটা আগের মতোই আছে");
     } finally {
       setBusy(false);
     }
@@ -303,7 +303,7 @@ export function SettingsShellView({
         onBack={onBack}
       />
       <p className="rounded-xl bg-accentsoft px-4 py-3 text-lg font-semibold text-accentdark">
-        আপনার হিসাব এই ফোনেই সেভ থাকে। ফোন হারালে ফিরে পেতে নিয়মিত ব্যাকআপ নিন।
+        আপনার হিসাব এই ডিভাইসেই সেভ থাকে। ফোন হারালে ফিরে পেতে নিয়মিত ব্যাকআপ নিন।
       </p>
       {message ? (
         <p className="rounded-xl bg-accentsoft p-3 font-bold text-accentdark">
@@ -339,7 +339,7 @@ export function SettingsShellView({
             onClick={() => void exportJson()}
             className={`${btnCls} border border-line bg-card`}
           >
-            শুধু ফাইল ডাউনলোড (JSON)
+            ব্যাকআপ ফাইল ডাউনলোড করুন
           </button>
           <div className="flex flex-wrap gap-2">
             <button
@@ -348,7 +348,7 @@ export function SettingsShellView({
               onClick={() => void exportCsv("stock")}
               className={`${btnCls} border border-line bg-card`}
             >
-              স্টক CSV
+              স্টকের তালিকা (Excel ফাইল)
             </button>
             <button
               type="button"
@@ -356,7 +356,7 @@ export function SettingsShellView({
               onClick={() => void exportCsv("sales")}
               className={`${btnCls} border border-line bg-card`}
             >
-              বিক্রি CSV
+              বিক্রির তালিকা (Excel ফাইল)
             </button>
             <button
               type="button"
@@ -364,7 +364,7 @@ export function SettingsShellView({
               onClick={() => void exportCsv("purchases")}
               className={`${btnCls} border border-line bg-card`}
             >
-              কেনা CSV
+              কেনার তালিকা (Excel ফাইল)
             </button>
             <button
               type="button"
@@ -372,7 +372,7 @@ export function SettingsShellView({
               onClick={() => void exportCsv("due")}
               className={`${btnCls} border border-line bg-card`}
             >
-              সরবরাহকারী বাকি CSV
+              বাকির তালিকা (Excel ফাইল)
             </button>
           </div>
         </div>
@@ -522,11 +522,11 @@ export function SettingsShellView({
         <Collapsible title="পিন লক ও নিরাপত্তা" summary="অ্যাপ খুলতে পিন, স্বয়ংক্রিয় লক">
         <SecurityCard />
         </Collapsible>
-        <Collapsible title="অন্য ফোনের ডাটা মার্জ" summary="অন্য ডিভাইসের ব্যাকআপ এই ফোনে যোগ করুন">
+        <Collapsible title="অন্য ডিভাইসের হিসাব মেলান" summary="অন্য ডিভাইসের ব্যাকআপ এই ডিভাইসে যোগ করুন">
         <div className="space-y-3">
           <p className="text-base text-ink2">
-            ফোনে বিক্রি করে ল্যাপটপে, বা ল্যাপটপ থেকে ফোনে — ব্যাকআপ ফাইল মার্জ
-            করলে শুধু নতুন ডাটা যোগ হবে। একই ফাইল দুইবার মার্জ করলেও ডাটা
+            ফোনে বিক্রি করে ল্যাপটপে, বা ল্যাপটপ থেকে ফোনে — ব্যাকআপ ফাইল মেলালে
+            শুধু নতুন ডাটা যোগ হবে। একই ফাইল দুইবার মেলালেও ডাটা
             দুইবার যোগ হবে না, আর এই ডিভাইসের ডাটা মুছবে না।
           </p>
           <input
@@ -546,11 +546,11 @@ export function SettingsShellView({
             onClick={() => mergeFileRef.current?.click()}
             className={`${btnCls} bg-accent text-white`}
           >
-            মার্জ করার ফাইল বেছে নিন
+            মেলানোর ফাইল বেছে নিন
           </button>
           {mergePreview ? (
             <div className="space-y-2 rounded-xl bg-accentsoft p-3">
-              <p className="font-bold text-accentdark">মার্জের আগে দেখে নিন</p>
+              <p className="font-bold text-accentdark">মেলানোর আগে দেখে নিন</p>
               <p className="text-base font-semibold text-accentdark">
                 {mergePreview.shopName
                   ? `দোকান: ${mergePreview.shopName} • `
@@ -571,7 +571,7 @@ export function SettingsShellView({
                   onClick={() => void confirmMerge()}
                   className={`${btnCls} bg-accent text-white`}
                 >
-                  হ্যাঁ, মার্জ করুন
+                  হ্যাঁ, হিসাব মেলান
                 </button>
                 <button
                   type="button"
@@ -586,7 +586,7 @@ export function SettingsShellView({
           ) : null}
         </div>
         </Collapsible>
-        <Collapsible title="ওষুধের তালিকা ইমপোর্ট" summary="CSV ফাইল থেকে একসাথে ওষুধ যোগ করুন">
+        <Collapsible title="ওষুধের তালিকা যোগ করুন" summary="Excel ফাইল থেকে একসাথে ওষুধ যোগ করুন">
         <CatalogImportCard />
         </Collapsible>
         <Collapsible title="শুরু ও ডেমো ডাটা" summary="প্রথম সেটআপ, ডেমো ডাটা মুছুন">

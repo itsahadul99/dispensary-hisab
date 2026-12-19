@@ -73,9 +73,19 @@ export function DialogHost() {
         onClick={(e) => e.stopPropagation()}
         className={`${modalPanelCls} max-w-md`}
       >
-        <h2 id="dlg-title" className="shrink-0 text-2xl font-bold text-ink">
-          {pending.title}
-        </h2>
+        <div className="flex shrink-0 items-start justify-between gap-2">
+          <h2 id="dlg-title" className="text-2xl font-bold text-ink">
+            {pending.title}
+          </h2>
+          <button
+            type="button"
+            aria-label="বন্ধ করুন"
+            onClick={() => close(false)}
+            className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-xl border-2 border-line text-xl font-bold text-ink"
+          >
+            ×
+          </button>
+        </div>
         {pending.message ? (
           <div className={modalBodyCls}><p className="whitespace-pre-line text-lg text-ink2">{pending.message}</p></div>
         ) : null}

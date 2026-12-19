@@ -1,4 +1,5 @@
 import { confirmDialog } from "../ui/dialogs";
+import { useEscape } from "../ui/useEscape";
 import { useMemo, useState } from "react";
 import type { StockRow } from "../db/repositories";
 import { editProductAndBatch, editProductOnly } from "../db/stockService";
@@ -34,6 +35,7 @@ export function MedicineEditPanel({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  useEscape(true, onClose);
   const product = row.product;
   const batches = row.batches;
   const [batchId, setBatchId] = useState(
@@ -502,7 +504,7 @@ export function MedicineEditPanel({
         </p>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-accent bg-card p-3 sm:static sm:border-0 sm:p-0">
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-accent bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:border-0 sm:p-0">
         <div className="mx-auto flex max-w-3xl gap-3">
           <button
             type="button"

@@ -41,6 +41,27 @@ import {
   screenToHash,
 } from "./hashRoute";
 
+// Prefetch the other screens once the first paint is done, so switching
+// screens never flashes "লোড হচ্ছে…" on a cheap phone.
+function prefetchScreens() {
+  const load = () => {
+    void import("../features/sale/SaleShellView");
+    void import("../features/stock/StockShellView");
+    void import("../features/purchase/PurchaseShellView");
+    void import("../features/cash/CashShellView");
+    void import("../features/suppliers/SuppliersShellView");
+    void import("../features/reports/ReportsShellView");
+    void import("../features/settings/SettingsShellView");
+  };
+  const idle = (
+    window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void;
+    }
+  ).requestIdleCallback;
+  if (idle) idle(load, { timeout: 3000 });
+  else window.setTimeout(load, 1500);
+}
+
 export function App() {
   // Initial screen comes from the URL hash, so refresh/reopen restores it.
   const [activeScreen, setActiveScreen] = useState<AppScreen>(() =>
@@ -106,6 +127,7 @@ export function App() {
   // Ask the browser to keep shop data from being evicted (best effort).
   useEffect(() => {
     void requestPersistentStorage();
+    prefetchScreens();
   }, []);
 
   // Android back: go Home first, only minimize from Home. Never drop a bill.

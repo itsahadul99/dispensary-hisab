@@ -1,4 +1,6 @@
-import { isBatchExpired } from './expiry';
+import { isBatchExpired, summarizeProductStock } from './expiry';
+import { calculateLineMrpPaisa } from './money';
+import { convertSaleUnitToBaseUnits } from './units';
 import {
   applyRounding,
   calculateDiscount,
@@ -298,11 +300,79 @@ export type SaleConfirmationReason = 'over_stock' | 'high_discount';
 export function saleConfirmationReasons(plan: {
   stockMismatch: boolean;
   highDiscountWarning: boolean;
+  discountPaisa?: number;
+  subtotalPaisa?: number;
 }): SaleConfirmationReason[] {
   const reasons: SaleConfirmationReason[] = [];
   if (plan.stockMismatch) reasons.push('over_stock');
-  if (plan.highDiscountWarning) reasons.push('high_discount');
+  // Confirm any meaningful discount, not only >20%: >=10% of the bill or
+  // >= ৳100. A small routine ৳2-5 rounding discount stays one-tap.
+  const discount = plan.discountPaisa ?? 0;
+  const subtotal = plan.subtotalPaisa ?? 0;
+  const meaningfulDiscount =
+    discount >= 10000 || (subtotal > 0 && discount * 100 >= subtotal * 10);
+  if (plan.highDiscountWarning || meaningfulDiscount) reasons.push('high_discount');
   return reasons;
+}
+
+/** MRP estimate for one cart line, shown even when the whole plan is blocked. */
+export function estimateCartLinePaisa(product: Product, line: CartLine): number {
+  const baseUnits = convertSaleUnitToBaseUnits(line.quantity, line.unit, {
+    baseUnit: product.baseUnit,
+    piecesPerStrip: product.piecesPerStrip,
+    stripsPerBox: product.stripsPerBox,
+  });
+  if (baseUnits <= 0) return 0;
+  return calculateLineMrpPaisa(
+    baseUnits,
+    product.defaultMrpPerStripPaisa,
+    product.defaultMrpPerBaseUnitPaisa,
+    product.piecesPerStrip,
+  );
+}
+
+export interface ShortCartLine {
+  productId: string;
+  productName: string;
+  requestedBaseUnits: number;
+  availableBaseUnits: number;
+}
+
+/** Only the lines that are actually short (for the over-stock dialog). */
+export function shortCartLines(
+  products: readonly Product[],
+  batches: readonly Batch[],
+  lines: readonly CartLine[],
+  asOfDate: Date = new Date(),
+): ShortCartLine[] {
+  const requested = new Map<string, number>();
+  for (const line of lines) {
+    const product = products.find((p) => p.id === line.productId);
+    if (!product) continue;
+    const base = convertSaleUnitToBaseUnits(line.quantity, line.unit, {
+      baseUnit: product.baseUnit,
+      piecesPerStrip: product.piecesPerStrip,
+      stripsPerBox: product.stripsPerBox,
+    });
+    requested.set(product.id, (requested.get(product.id) ?? 0) + base);
+  }
+  const out: ShortCartLine[] = [];
+  for (const [productId, req] of requested) {
+    const product = products.find((p) => p.id === productId)!;
+    const available = summarizeProductStock(
+      batches.filter((b) => b.productId === productId),
+      asOfDate,
+    ).sellableBaseUnits;
+    if (req > available) {
+      out.push({
+        productId,
+        productName: productDisplayName(product),
+        requestedBaseUnits: req,
+        availableBaseUnits: available,
+      });
+    }
+  }
+  return out;
 }
 
 /** Preview-only totals for the UI (cash assumed exact, so payment never blocks). */

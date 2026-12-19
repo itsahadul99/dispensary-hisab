@@ -258,7 +258,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                   className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-warnbg px-4 py-3 text-left"
                 >
                   <span className="text-lg font-semibold text-ink">{item.label}</span>
-                  <span className="shrink-0 text-2xl font-bold text-warnink tabular-nums">
+                  <span className="shrink-0 text-xl font-bold sm:text-2xl text-warnink tabular-nums">
                     {item.count}
                   </span>
                 </button>
@@ -280,7 +280,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             className="rounded-xl border border-line bg-card p-4 text-left"
           >
             <p className="text-base font-medium text-ink3">আজকের নগদ বিক্রি</p>
-            <p className="mt-1 break-words text-2xl font-bold text-ink tabular-nums sm:text-3xl">
+            <p className="mt-1 break-words text-xl font-bold sm:text-2xl text-ink tabular-nums sm:text-3xl">
               {formatTaka(today?.cashSalesPaisa ?? 0)}
             </p>
             <p className="text-base font-semibold text-accentdark">
@@ -294,7 +294,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           >
             <p className="text-base font-medium text-ink3">ড্রয়ারে থাকার কথা</p>
             <p
-              className={`mt-1 break-words text-2xl font-bold tabular-nums sm:text-3xl ${drawerNegative ? "text-dangerink" : "text-accentdark"}`}
+              className={`mt-1 break-words text-xl font-bold sm:text-2xl tabular-nums sm:text-3xl ${drawerNegative ? "text-dangerink" : "text-accentdark"}`}
             >
               {formatTaka(today?.expectedCashPaisa ?? 0)}
             </p>
@@ -308,11 +308,15 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             className="rounded-xl border border-line bg-card p-4 text-left"
           >
             <p className="text-base font-medium text-ink3">সরবরাহকারী বাকি</p>
-            <p className="mt-1 break-words text-2xl font-bold text-warnink tabular-nums sm:text-3xl">
+            <p className="mt-1 break-words text-xl font-bold sm:text-2xl text-warnink tabular-nums sm:text-3xl">
               <SensitiveValue>{formatTaka(counts?.supplierDueTotalPaisa ?? 0)}</SensitiveValue>
             </p>
             <p className="text-base font-semibold text-accentdark">
-              {counts?.supplierDueCount ?? 0} জনের বাকি — বিস্তারিত দেখুন
+              {counts?.supplierDueCount ?? 0} জনের বাকি
+              {(counts?.supplierAdvanceTotalPaisa ?? 0) > 0
+                ? ` • অগ্রিম ${formatTaka(counts?.supplierAdvanceTotalPaisa ?? 0)}`
+                : ""}{" "}
+              — বিস্তারিত দেখুন
             </p>
           </button>
           <button
@@ -321,7 +325,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             className="rounded-xl border border-line bg-card p-4 text-left"
           >
             <p className="text-base font-medium text-ink3">আজকের আনুমানিক লাভ</p>
-            <p className="mt-1 break-words text-2xl font-bold text-accentdark tabular-nums sm:text-3xl">
+            <p className="mt-1 break-words text-xl font-bold sm:text-2xl text-accentdark tabular-nums sm:text-3xl">
               <SensitiveValue>{formatTaka(today?.profitPaisa ?? 0)}</SensitiveValue>
             </p>
             <p className="text-base font-semibold text-accentdark">
@@ -371,7 +375,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           aria-hidden="true"
         />
         <span>
-          ওষুধ {counts?.productCount ?? 0} টি, স্টক মূল্য{" "}
+          ওষুধ {counts?.productCount ?? 0}টি • স্টক মূল্য{" "}
           {formatTaka(counts?.stockValueCostPaisa ?? 0)}। স্টক দেখতে ট্যাপ করুন।
         </span>
       </button>

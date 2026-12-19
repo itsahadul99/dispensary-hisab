@@ -21,6 +21,7 @@ import { listAntibioticRegister } from "../../db/saleService";
 import { db } from "../../db/database";
 import { cashLedgerTypeLabelBangla } from "../../domain/cashLedger";
 import { formatTaka } from "../../domain/money";
+import { supplierTotals } from "../../domain/purchasePlan";
 import {
   bucketExpiryEntries,
   type BatchHealthEntry,
@@ -28,12 +29,12 @@ import {
 
 type ReportDetail =
   | "within30" | "within60" | "within90" | "expired" | "quarantine"
-  | "low" | "cash" | "sales" | "purchases" | "due"
+  | "low" | "cash" | "sales" | "purchases" | "due" | "stock_value"
   | "antibiotic" | "controlled" | "returns";
 
 const DETAIL_KEYS: ReportDetail[] = [
   "within30","within60","within90","expired","quarantine",
-  "low","cash","sales","purchases","due","antibiotic","controlled","returns",
+  "low","cash","sales","purchases","due","stock_value","antibiotic","controlled","returns",
 ];
 
 function BatchDetailList({
@@ -75,8 +76,8 @@ export function ReportsShellView({ onBack, initialDetail }: {
       antibiotic, controlled, returns] =
       await Promise.all([
         listBatchHealthEntries(), listStockRows(), getCashDayView(),
-        listTodaySaleDetails(), listRecentSaleDetails(20),
-        listPurchaseDetails(undefined, 20), listSupplierBalances(),
+        listTodaySaleDetails(), listRecentSaleDetails(500),
+        listPurchaseDetails(undefined, 500), listSupplierBalances(),
         listAntibioticRegister(200, db, "antibiotic"),
         listAntibioticRegister(200, db, "controlled"),
         db.saleReturns.orderBy("createdAt").reverse().limit(100).toArray(),
@@ -84,12 +85,24 @@ export function ReportsShellView({ onBack, initialDetail }: {
     return { buckets: bucketExpiryEntries(entries), rows, cash, todaySales, recentSales, purchases, balances, antibiotic, controlled, returns };
   }, []);
 
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
   const editor = useMedicineEditor();
   const lowRows = data?.rows.filter((r) => r.isLowStock) ?? [];
   const dueRows = (data?.balances ?? []).filter((b) => b.balancePaisa !== 0);
-  const totalDue = dueRows.reduce((s, b) => s + Math.max(0, b.balancePaisa), 0);
-  const todayPurchases = (data?.purchases ?? []).filter(
-    (p) => p.purchase.businessDate === data?.cash.businessDate,
+  const totals = supplierTotals(data?.balances ?? []);
+  const totalDue = totals.grossDuePaisa;
+  const monthSales = (data?.recentSales ?? []).filter((d) =>
+    d.sale.businessDate.startsWith(month),
+  );
+  const monthPurchases = (data?.purchases ?? []).filter((p) =>
+    p.purchase.businessDate.startsWith(month),
+  );
+  const stockValuePaisa = (data?.rows ?? []).reduce(
+    (s, r) => s + r.stockValueCostPaisa,
+    0,
   );
 
   const cards: { key: ReportDetail; title: string; value: string; sub: string }[] = data ? [
@@ -105,12 +118,16 @@ export function ReportsShellView({ onBack, initialDetail }: {
     { key: "low", title: "স্টক কম ওষুধ", value: `${lowRows.length}টি`, sub: "কেনার তালিকায় যাবে" },
     { key: "cash", title: "আজ ড্রয়ারে থাকার কথা", value: formatTaka(data.cash.summary.expectedCashPaisa),
       sub: data.cash.dayClose ? "দিন শেষ সেভ আছে" : "দিন শেষ বাকি" },
-    { key: "sales", title: "আজ নগদ বিক্রি", value: formatTaka(data.cash.summary.cashSalesPaisa),
-      sub: `${data.todaySales.length}টি বিক্রি • ${data.cash.businessDate}` },
-    { key: "purchases", title: "আজকের কেনা", value: `${todayPurchases.length}টি`,
-      sub: formatTaka(todayPurchases.reduce((s, p) => s + p.purchase.totalBillPaisa, 0)) },
+    { key: "sales", title: "মাসের বিক্রি", value: formatTaka(monthSales.reduce((s, d) => s + d.sale.totalPaisa, 0)),
+      sub: `${monthSales.length}টি বিক্রি • লাভ প্রায় ${formatTaka(monthSales.reduce((s, d) => s + (d.profitPaisa ?? 0), 0))}` },
+    { key: "purchases", title: "মাসের কেনা", value: `${monthPurchases.length}টি`,
+      sub: formatTaka(monthPurchases.reduce((s, p) => s + p.purchase.totalBillPaisa, 0)) },
+    { key: "stock_value", title: "স্টকের কেনা মূল্য", value: formatTaka(stockValuePaisa),
+      sub: "বিক্রিযোগ্য স্টক, কেনা দামে" },
     { key: "due", title: "সরবরাহকারী বাকি", value: formatTaka(totalDue),
-      sub: `${dueRows.filter((b) => b.balancePaisa > 0).length} জনের বাকি` },
+      sub: totals.advancePaisa > 0
+        ? `${totals.dueCount} জনের বাকি • অগ্রিম ${formatTaka(totals.advancePaisa)} • নিট ${formatTaka(totals.netDuePaisa)}`
+        : `${totals.dueCount} জনের বাকি` },
     { key: "antibiotic", title: "অ্যান্টিবায়োটিক রেজিস্টার", value: `${data.antibiotic.length}টি`, sub: "তারিখ, ওষুধ, পরিমাণ, Rx" },
     { key: "controlled", title: "নিয়ন্ত্রিত ওষুধ রেজিস্টার", value: `${data.controlled.length}টি`, sub: "আলাদা রেজিস্টার" },
     { key: "returns", title: "গ্রাহক ফেরত", value: `${data.returns.length}টি`,
@@ -128,13 +145,22 @@ export function ReportsShellView({ onBack, initialDetail }: {
         <p className="rounded-2xl bg-card p-6 text-center font-bold">লোড হচ্ছে…</p>
       ) : (
         <>
+          <label className="flex flex-wrap items-center gap-2 text-base font-bold text-ink2">
+            মাস বেছে নিন (বিক্রি/কেনার হিসাব)
+            <input
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className="min-h-12 rounded-xl border-2 border-line bg-card px-3 text-lg font-bold text-ink"
+            />
+          </label>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {cards.map((card) => (
               <button key={card.key} type="button"
                 onClick={() => setDetail(detail === card.key ? null : card.key)}
                 className={`flex min-h-32 flex-col rounded-2xl border-2 p-3 text-left sm:p-4 ${detail === card.key ? "border-accent bg-accentsoft" : "border-line bg-card"}`}>
                 <p className="text-base font-semibold leading-snug text-ink2">{card.title}</p>
-                <p className="mt-1 text-xl font-bold tabular-nums">{card.value}</p>
+                <p className="mt-1 break-words text-lg font-bold tabular-nums sm:text-xl">{card.value}</p>
                 <p className="text-base font-semibold text-ink3 tabular-nums">{card.sub}</p>
                 <p className="mt-auto pt-1 text-base font-bold text-accentdark">
                   {detail === card.key ? "বন্ধ করুন ▲" : "দেখুন ▼"}
@@ -144,7 +170,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
           </div>
 
           {detail ? (
-            <section ref={detailRef} className="scroll-mt-20 space-y-3 rounded-2xl border border-line bg-card p-4">
+            <section ref={detailRef} className="scroll-mt-36 space-y-3 sm:scroll-mt-24 rounded-2xl border border-line bg-card p-4">
               <h3 className="text-lg font-bold">{detailTitle} — বিস্তারিত</h3>
               {detail === "within30" ? <BatchDetailList entries={data.buckets.within30} onEdit={editor.open} /> : null}
               {detail === "within60" ? <BatchDetailList entries={data.buckets.within60} onEdit={editor.open} /> : null}
@@ -199,11 +225,11 @@ export function ReportsShellView({ onBack, initialDetail }: {
               ) : null}
 
               {detail === "sales" ? (
-                data.recentSales.length === 0 ? (
-                  <EmptyState>এখনো বিক্রি নাই</EmptyState>
+                monthSales.length === 0 ? (
+                  <EmptyState>এই মাসে বিক্রি নাই</EmptyState>
                 ) : (
                   <div className="space-y-2">
-                    {data.recentSales.map(({ sale, items, profitPaisa }) => (
+                    {monthSales.map(({ sale, items, profitPaisa }) => (
                       <div key={sale.id} className="rounded-xl bg-raised px-4 py-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-bold tabular-nums">
@@ -219,8 +245,8 @@ export function ReportsShellView({ onBack, initialDetail }: {
                         </div>
                         <ul className="mt-1 space-y-0.5 text-base text-ink2 tabular-nums">
                           {items.map((item) => (
-                            <li key={item.id} className="flex justify-between gap-2">
-                              <span>{item.productNameSnapshot} × {item.quantityBaseUnits} ({item.soldAs})</span>
+                            <li key={item.id} className="flex flex-wrap justify-between gap-2">
+                              <span className="min-w-0 break-words">{item.productNameSnapshot} × {item.quantityBaseUnits} {item.soldAs === "strip" ? "স্ট্রিপে" : item.soldAs === "box" ? "বক্সে" : "পিসে"}</span>
                               <span>{formatTaka(item.lineTotalPaisa)}</span>
                             </li>
                           ))}
@@ -235,11 +261,11 @@ export function ReportsShellView({ onBack, initialDetail }: {
               ) : null}
 
               {detail === "purchases" ? (
-                data.purchases.length === 0 ? (
-                  <EmptyState>এখনো কেনা নাই</EmptyState>
+                monthPurchases.length === 0 ? (
+                  <EmptyState>এই মাসে কেনা নাই</EmptyState>
                 ) : (
                   <div className="space-y-2">
-                    {data.purchases.map(({ purchase, supplierName, lines }) => (
+                    {monthPurchases.map(({ purchase, supplierName, lines }) => (
                       <div key={purchase.id} className="rounded-xl bg-raised px-4 py-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-bold tabular-nums">
@@ -250,15 +276,19 @@ export function ReportsShellView({ onBack, initialDetail }: {
                           </p>
                           <p className="text-lg font-bold tabular-nums">বিল {formatTaka(purchase.totalBillPaisa)}</p>
                         </div>
+                        {purchase.memoPhotoDataUrl ? (
+                          <img src={purchase.memoPhotoDataUrl} alt="মেমোর ছবি" className="mt-2 h-20 w-20 rounded-xl border border-line object-cover" />
+                        ) : null}
                         <p className="text-base text-ink2 tabular-nums">
+                          {purchase.totalBillPaisa === 0 && purchase.status === "completed" ? "ফ্রি/স্যাম্পল • " : ""}
                           নগদ দেওয়া {formatTaka(purchase.cashPaidPaisa)} • বাকি {formatTaka(purchase.duePaisa)}
                           {purchase.transportExpensePaisa > 0 ? ` • যাতায়াত ${formatTaka(purchase.transportExpensePaisa)}` : ""}
                         </p>
                         {lines.length > 0 ? (
                           <ul className="mt-1 space-y-0.5 text-base text-ink2 tabular-nums">
                             {lines.map(({ item, productName, quantityLabel }) => (
-                              <li key={item.id} className="flex justify-between gap-2">
-                                <span>{productName} • {quantityLabel} • মেয়াদ {item.expiryYearMonth || "জানা নাই"}
+                              <li key={item.id} className="flex flex-wrap justify-between gap-2">
+                                <span className="min-w-0 break-words">{productName} • {quantityLabel} • মেয়াদ {item.expiryYearMonth || "জানা নাই"}
                                   {item.batchNumber ? ` • ব্যাচ ${item.batchNumber}` : ""}</span>
                                 <span>{formatTaka(item.lineTotalCostPaisa)}</span>
                               </li>
@@ -308,6 +338,25 @@ export function ReportsShellView({ onBack, initialDetail }: {
                     ))}
                   </div>
                 )
+              ) : null}
+
+              {detail === "stock_value" ? (
+                <div className="space-y-2">
+                  <p className="text-base font-semibold text-ink2">
+                    বিক্রিযোগ্য স্টকের কেনা মূল্য। কোয়ারেন্টিন/মেয়াদ শেষ স্টক এতে নাই; দাম জানা না থাকলে ০ ধরা হয়।
+                  </p>
+                  {[...data.rows]
+                    .filter((r) => r.totalBaseUnits > 0)
+                    .sort((a, b) => b.stockValueCostPaisa - a.stockValueCostPaisa)
+                    .map((row) => (
+                      <ProductStockCard
+                        key={row.product.id}
+                        row={row}
+                        extraMeta={`কেনা মূল্য ${formatTaka(row.stockValueCostPaisa)}`}
+                        onEdit={() => editor.open(row.product.id)}
+                      />
+                    ))}
+                </div>
               ) : null}
 
               {detail === "due" ? (
