@@ -930,7 +930,9 @@ export async function recordSupplierReturn(
       const batch = await database.batches.get(input.batchId);
       if (!batch)
         throw new PurchaseError("BATCH_NOT_FOUND", "ব্যাচ পাওয়া যায়নি");
-      if (batch.supplierId && batch.supplierId !== supplier.id) {
+      if (batch.supplierId !== supplier.id) {
+        // Opening/self-purchased stock (supplierId null) was never bought
+        // from this supplier, so it can never be credited back to them.
         throw new PurchaseError(
           "SUPPLIER_MISMATCH",
           "এই ব্যাচ অন্য সরবরাহকারীর কাছ থেকে কেনা",
@@ -1037,7 +1039,7 @@ export async function recordSupplierReturn(
   );
 }
 
-/** Batches that can go back to this supplier (own batches + unassigned). */
+/** Batches that can go back to this supplier: only batches bought from them. */
 export async function listReturnableBatches(
   supplierId: string,
   database: DispensaryDb = db,
@@ -1051,7 +1053,7 @@ export async function listReturnableBatches(
     .filter(
       (b) =>
         b.quantityBaseUnits > 0 &&
-        (b.supplierId === supplierId || b.supplierId == null) &&
+        b.supplierId === supplierId &&
         b.status !== "finished" &&
         b.status !== "returned",
     )

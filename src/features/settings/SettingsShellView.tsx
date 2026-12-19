@@ -24,6 +24,7 @@ import {
   setMetaWithEvent,
 } from "../../db/eventService";
 import {
+  deriveFirstRunChecklist,
   FIRST_RUN_CHECKLIST,
   PILOT_CHECKLIST,
   mergeSummaryBangla,
@@ -34,7 +35,7 @@ import {
 } from "../../sync/eventLedger";
 import { currentSupabaseConfig } from "../../sync/supabaseSync";
 import { deleteDemoData } from "../../db/seed";
-import { getHomeCounts } from "../../db/repositories";
+import { getHomeCounts, getSetupFacts } from "../../db/repositories";
 import { useLiveData } from "../../db/useLiveData";
 import {
   BackupError,
@@ -78,6 +79,10 @@ export function SettingsShellView({
   const fileRef = useRef<HTMLInputElement>(null);
   const mergeFileRef = useRef<HTMLInputElement>(null);
   const { data: counts } = useLiveData(() => getHomeCounts());
+  const { data: setupFacts } = useLiveData(() => getSetupFacts());
+  const firstRunDerived = setupFacts
+    ? deriveFirstRunChecklist(setupFacts, firstRun)
+    : firstRun;
   const { data: syncStatus } = useLiveData(() => getSyncStatus());
 
   useEffect(() => {
@@ -580,7 +585,7 @@ export function SettingsShellView({
           title="প্রথম সেটআপ চেকলিস্ট"
           subtitle="নতুন দোকানে অ্যাপ বসানোর সময় একে একে শেষ করুন।"
           items={FIRST_RUN_CHECKLIST}
-          state={firstRun}
+          state={firstRunDerived}
           onToggle={(id) => void toggleChecklist("firstRun", id)}
         />
 

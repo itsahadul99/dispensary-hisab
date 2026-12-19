@@ -266,3 +266,36 @@ export async function getHomeCounts(database: DispensaryDb = db) {
     pendingPurchaseCount: pendingPurchases.length,
   };
 }
+
+/** Facts for auto-ticking the first-run setup checklist from real data. */
+export async function getSetupFacts(database: DispensaryDb = db) {
+  const [products, batches, suppliers, supplierLedger, cashLedger, shop, lastExport] =
+    await Promise.all([
+      database.products.toArray(),
+      database.batches.toArray(),
+      database.suppliers.toArray(),
+      database.supplierLedger.toArray(),
+      database.cashLedger.toArray(),
+      database.meta.get("shopName"),
+      database.meta.get("lastExportAt"),
+    ]);
+  const demoProductIds = new Set(products.filter((p) => p.isDemo).map((p) => p.id));
+  return {
+    shopName: shop?.value ?? "",
+    hasDemoData:
+      demoProductIds.size > 0 ||
+      batches.some((b) => b.isDemo) ||
+      suppliers.some((s) => s.isDemo),
+    hasRealStock: batches.some(
+      (b) =>
+        !b.isDemo &&
+        !demoProductIds.has(b.productId) &&
+        b.quantityBaseUnits > 0,
+    ),
+    hasSupplierDue:
+      suppliers.some((s) => !s.isDemo && s.openingDuePaisa > 0) ||
+      supplierLedger.length > 0,
+    hasOpeningCash: cashLedger.some((e) => e.type === "opening_cash"),
+    lastExportAt: lastExport?.value ?? null,
+  };
+}

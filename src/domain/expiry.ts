@@ -97,3 +97,30 @@ export function evaluateExpiry(
     isSellable: true,
   };
 }
+
+/**
+ * Sale-search badge state for one product: 'expired_only' when every batch
+ * with stock is expired (sale will block), 'has_expired' when some stock is
+ * expired but sellable stock remains, otherwise null.
+ */
+export function productExpiredBadge(
+  batches: readonly {
+    expiryYearMonth: string;
+    quantityBaseUnits: number;
+    status: string;
+  }[],
+  asOfDate: Date = new Date(),
+): 'expired_only' | 'has_expired' | null {
+  const stocked = batches.filter(
+    (b) =>
+      b.quantityBaseUnits > 0 &&
+      b.status !== 'finished' &&
+      b.status !== 'returned',
+  );
+  if (stocked.length === 0) return null;
+  const expired = stocked.filter(
+    (b) => b.status === 'expired' || isBatchExpired(b.expiryYearMonth, asOfDate),
+  );
+  if (expired.length === 0) return null;
+  return expired.length === stocked.length ? 'expired_only' : 'has_expired';
+}

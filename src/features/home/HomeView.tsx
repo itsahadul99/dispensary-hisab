@@ -14,10 +14,11 @@ import { BackupNudge } from "../../components/BackupNudge";
 import { BigActionTile } from "../../components/BigActionTile";
 import { SensitiveValue } from "../../components/SensitiveValue";
 import { formatTaka } from "../../domain/money";
-import { getHomeCounts } from "../../db/repositories";
+import { getHomeCounts, getSetupFacts } from "../../db/repositories";
 import { getMetaValue } from "../../db/eventService";
 import { getTodaySummary } from "../../db/historyService";
 import {
+  deriveFirstRunChecklist,
   FIRST_RUN_CHECKLIST,
   checklistProgress,
   parseChecklistState,
@@ -34,10 +35,16 @@ export function HomeView({ onNavigate }: HomeViewProps) {
   const { data: today } = useLiveData(() => getTodaySummary());
   const { data: firstRun } = useLiveData(async () => ({
     raw: await getMetaValue("firstRunChecklist"),
+    facts: await getSetupFacts(),
   }));
   const setup = checklistProgress(
     FIRST_RUN_CHECKLIST,
-    parseChecklistState(firstRun?.raw),
+    firstRun
+      ? deriveFirstRunChecklist(
+          firstRun.facts,
+          parseChecklistState(firstRun.raw),
+        )
+      : {},
   );
   const attention = [
     {

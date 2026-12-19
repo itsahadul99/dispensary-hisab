@@ -117,11 +117,15 @@ export function StockShellView({
       setMessage(e instanceof Error ? e.message : "কাজ হয়নি");
     }
   }
-  const selected: StockRow | undefined =
-    rows?.find((r) => r.product.id === selectedId) ?? rows?.[0];
+  const selected: StockRow | undefined = rows?.find(
+    (r) => r.product.id === selectedId,
+  );
 
   async function submitOpening() {
-    if (!selected) return;
+    if (!selected) {
+      setMessage("আগে ওষুধ বাছুন");
+      return;
+    }
     try {
       await addOpeningStock({
         productId: selected.product.id,
@@ -136,8 +140,11 @@ export function StockShellView({
       setSealed("0");
       setLoose("0");
       setBaseQty("0");
+      setExpiry("");
+      setUnknownExpiry(false);
       setBatchNo("");
       setTotalCost("");
+      setSelectedId("");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "সেভ হয়নি");
     }
@@ -165,6 +172,16 @@ export function StockShellView({
       });
       setSelectedId(product.id);
       setShowAdd(false);
+      // Clear the form so reopening it never shows the previous medicine.
+      setNewName("");
+      setNewStrength("");
+      setNewCompany("");
+      setNewGeneric("");
+      setNewPieces("10");
+      setNewMrp("");
+      setNewAliases("");
+      setNewThreshold("");
+      setNewAntibiotic(false);
       setMessage("নতুন ওষুধ যোগ হয়েছে");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "যোগ হয়নি");
@@ -217,6 +234,7 @@ export function StockShellView({
               value={selected?.product.id ?? ""}
               onChange={(e) => setSelectedId(e.target.value)}
             >
+              <option value="">ওষুধ বাছুন</option>
               {(rows ?? []).map((r) => (
                 <option key={r.product.id} value={r.product.id}>
                   {r.product.brandName} {r.product.strength}{" "}
