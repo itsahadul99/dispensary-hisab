@@ -9,7 +9,9 @@ import {
   ShoppingBag,
   Users,
 } from "lucide-react";
+import { BackupNudge } from "../../components/BackupNudge";
 import { BigActionTile } from "../../components/BigActionTile";
+import { SensitiveValue } from "../../components/SensitiveValue";
 import { formatTaka } from "../../domain/money";
 import { getHomeCounts } from "../../db/repositories";
 import { getMetaValue } from "../../db/eventService";
@@ -77,6 +79,8 @@ export function HomeView({ onNavigate }: HomeViewProps) {
         </div>
       </section>
 
+      <BackupNudge />
+
       {firstRun && setup.done < setup.total ? (
         <button
           type="button"
@@ -131,7 +135,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           >
             <p className="text-base font-medium text-ink3">সরবরাহকারী বাকি</p>
             <p className="mt-1 text-3xl font-bold text-warnink tabular-nums">
-              {formatTaka(counts?.supplierDueTotalPaisa ?? 0)}
+              <SensitiveValue>{formatTaka(counts?.supplierDueTotalPaisa ?? 0)}</SensitiveValue>
             </p>
             <p className="text-base font-semibold text-accentdark">
               {counts?.supplierDueCount ?? 0} জনের বাকি — বিস্তারিত দেখুন
@@ -144,7 +148,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           >
             <p className="text-base font-medium text-ink3">আজকের আনুমানিক লাভ</p>
             <p className="mt-1 text-3xl font-bold text-accentdark tabular-nums">
-              {formatTaka(today?.profitPaisa ?? 0)}
+              <SensitiveValue>{formatTaka(today?.profitPaisa ?? 0)}</SensitiveValue>
             </p>
             <p className="text-base font-semibold text-accentdark">
               কোন বিক্রিতে কত — বিস্তারিত দেখুন

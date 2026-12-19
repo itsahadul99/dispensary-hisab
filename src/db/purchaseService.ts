@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import {
   buildShoppingList,
   calculateSupplierBalances,
@@ -645,11 +646,11 @@ export async function listSupplierHistory(
       id: `purchase-${purchase.id}`,
       createdAt: purchase.createdAt,
       labelBangla:
-        (purchase.sourceType === "sr_delivery" ? "SR কেনা" : "নিজে কেনা") +
-        (purchase.status === "pending_entry" ? " (এন্ট্রি বাকি)" : "") +
+        (purchase.sourceType === "sr_delivery" ? tr("SR কেনা") : tr("নিজে কেনা")) +
+        (purchase.status === "pending_entry" ? tr(" (এন্ট্রি বাকি)") : "") +
         (purchase.invoiceNumber
-          ? ` · মেমো ${purchase.invoiceNumber}`
-          : " · মেমো নাই"),
+          ? tr(` · মেমো ${purchase.invoiceNumber}`)
+          : tr(" · মেমো নাই")),
       amountPaisa: purchase.totalBillPaisa,
       balanceDeltaPaisa: purchase.duePaisa,
       memoPhotoDataUrl: purchase.memoPhotoDataUrl,
@@ -659,7 +660,7 @@ export async function listSupplierHistory(
     entries.push({
       id: entry.id,
       createdAt: entry.createdAt,
-      labelBangla: "বাকি পরিশোধ" + (entry.note ? ` · ${entry.note}` : ""),
+      labelBangla: tr("বাকি পরিশোধ") + (entry.note ? ` · ${entry.note}` : ""),
       amountPaisa: -entry.balanceDeltaPaisa,
       balanceDeltaPaisa: entry.balanceDeltaPaisa,
     });
@@ -669,8 +670,8 @@ export async function listSupplierHistory(
       id: ret.id,
       createdAt: ret.createdAt,
       labelBangla:
-        "সরবরাহকারীকে ফেরত" +
-        (ret.settlement === "cash_refund" ? " · নগদ ফেরত পেয়েছি" : " · বাকি কমেছে"),
+        tr("সরবরাহকারীকে ফেরত") +
+        (ret.settlement === "cash_refund" ? tr(" · নগদ ফেরত পেয়েছি") : tr(" · বাকি কমেছে")),
       amountPaisa: ret.valuePaisa,
       balanceDeltaPaisa: ret.settlement === "due_reduction" ? -ret.valuePaisa : 0,
     });

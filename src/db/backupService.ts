@@ -12,6 +12,7 @@ import {
 } from "../sync/eventLedger";
 import { db, getDeviceId, type DispensaryDb } from "./database";
 import { getMetaValue, markAllEventsSynced, recordEvent } from "./eventService";
+import { saveOrShareFile, type ShareOutcome } from "../platform/platform";
 
 /** Read every backup table from Dexie into plain rows. */
 export async function readAllTables(
@@ -29,6 +30,7 @@ export async function readAllTables(
 
 export async function exportBackupJson(
   database: DispensaryDb = db,
+  options: { markExported?: boolean } = {},
 ): Promise<{ filename: string; json: string; backup: BackupFile }> {
   const exportedAt = new Date().toISOString();
   const [tables, deviceId, shopName] = await Promise.all([
@@ -41,7 +43,9 @@ export async function exportBackupJson(
     shopName: shopName ?? undefined,
   });
   // Events inside this bundle are no longer pending on this device.
-  await markAllEventsSynced(database);
+  // Skipped while the owner may still cancel the share sheet; the caller
+  // then marks the backup done only once it really left the app.
+  if (options.markExported !== false) await markAllEventsSynced(database);
   const date = exportedAt.slice(0, 10);
   return {
     filename: `dispensary-hisab-backup-${date}.json`,
@@ -143,6 +147,39 @@ export async function mergeImportBackup(
     },
   });
   return result.summary;
+}
+
+/**
+ * Export the full backup and hand it to the share sheet (WhatsApp, Drive,
+ * Files) or a download. The "last backup" time only moves forward once the
+ * file actually left the app, never when the owner cancels.
+ */
+export async function shareBackup(
+  database: DispensaryDb = db,
+): Promise<ShareOutcome> {
+  const { filename, json } = await exportBackupJson(database, {
+    markExported: false,
+  });
+  const outcome = await saveOrShareFile(
+    filename,
+    json,
+    "application/json",
+    "দোকানের হিসাবের ব্যাকআপ",
+  );
+  if (outcome !== "cancelled") await markAllEventsSynced(database);
+  return outcome;
+}
+
+/** True once the shop has entered anything worth losing. */
+export async function hasRealShopData(
+  database: DispensaryDb = db,
+): Promise<boolean> {
+  const [sales, purchases, realProducts] = await Promise.all([
+    database.sales.count(),
+    database.purchases.count(),
+    database.products.filter((p) => !p.isDemo).count(),
+  ]);
+  return sales > 0 || purchases > 0 || realProducts > 0;
 }
 
 /** Browser download helper for export files. */

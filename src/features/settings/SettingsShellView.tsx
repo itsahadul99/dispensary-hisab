@@ -1,10 +1,16 @@
+import { dateLocale } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import { PhaseBanner, ScreenHeader } from "../../components/StatusBadge";
+import { BackupNudge } from "../../components/BackupNudge";
+import { CatalogImportCard } from "./CatalogImportCard";
+import { SecurityCard } from "./SecurityCard";
+import { StorageCard } from "./StorageCard";
 import { SHORTCUT_HELP } from "../../app/shortcuts";
 import { ChecklistCard } from "../../components/ChecklistCard";
 import {
   downloadTextFile,
   exportBackupJson,
+  shareBackup,
   mergeImportBackup,
   readAllTables,
   restoreBackup,
@@ -143,6 +149,23 @@ export function SettingsShellView({
       downloadTextFile(filename, json, "application/json");
       setMessage(
         "ব্যাকআপ ফাইল ডাউনলোড হয়েছে। সাবধান: যার কাছে এই ফাইল থাকবে, সে দোকানের সব হিসাব দেখতে পারবে।",
+      );
+    } catch (error) {
+      fail(error, "ব্যাকআপ তৈরি হয়নি");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function shareJson() {
+    setBusy(true);
+    setErrorText("");
+    try {
+      const outcome = await shareBackup();
+      setMessage(
+        outcome === "cancelled"
+          ? "ব্যাকআপ পাঠানো হয়নি"
+          : "ব্যাকআপ নেওয়া হয়েছে। ফাইলটি নিজের WhatsApp/Drive-এ রাখুন। সাবধান: যার কাছে এই ফাইল থাকবে, সে দোকানের সব হিসাব দেখতে পারবে।",
       );
     } catch (error) {
       fail(error, "ব্যাকআপ তৈরি হয়নি");
@@ -299,6 +322,8 @@ export function SettingsShellView({
         </p>
       ) : null}
 
+      <BackupNudge />
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section className={cardCls}>
           <h3 className="text-lg font-bold">ব্যাকআপ নিন</h3>
@@ -309,10 +334,18 @@ export function SettingsShellView({
           <button
             type="button"
             disabled={busy}
-            onClick={() => void exportJson()}
+            onClick={() => void shareJson()}
             className={`${btnCls} bg-accent text-white`}
           >
-            পুরো ব্যাকআপ ডাউনলোড (JSON)
+            ব্যাকআপ নিন ও পাঠান (WhatsApp / Drive)
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void exportJson()}
+            className={`${btnCls} border border-line bg-card`}
+          >
+            শুধু ফাইল ডাউনলোড (JSON)
           </button>
           <div className="flex flex-wrap gap-2">
             <button
@@ -381,7 +414,7 @@ export function SettingsShellView({
               <p className="text-base font-semibold text-warnink">
                 ব্যাকআপের তারিখ:{" "}
                 {preview.exportedAt
-                  ? new Date(preview.exportedAt).toLocaleString("bn-BD")
+                  ? new Date(preview.exportedAt).toLocaleString(dateLocale())
                   : "জানা নাই"}
                 <br />
                 ওষুধ {preview.productCount}টি • বিক্রি {preview.saleCount}টি •
@@ -412,6 +445,10 @@ export function SettingsShellView({
             </div>
           ) : null}
         </section>
+
+        <SecurityCard />
+        <CatalogImportCard />
+        <StorageCard storageText={storageText} />
 
         <section className={cardCls}>
           <h3 className="text-lg font-bold">দোকান ও ডিভাইস</h3>
@@ -459,7 +496,7 @@ export function SettingsShellView({
               <dt className="inline font-bold text-ink">শেষ ব্যাকআপ: </dt>
               <dd className="inline">
                 {syncStatus?.lastExportAt
-                  ? new Date(syncStatus.lastExportAt).toLocaleString("bn-BD")
+                  ? new Date(syncStatus.lastExportAt).toLocaleString(dateLocale())
                   : "এখনো নেওয়া হয়নি"}
               </dd>
             </div>
@@ -503,7 +540,7 @@ export function SettingsShellView({
                   : ""}
                 ফাইলের তারিখ:{" "}
                 {mergePreview.exportedAt
-                  ? new Date(mergePreview.exportedAt).toLocaleString("bn-BD")
+                  ? new Date(mergePreview.exportedAt).toLocaleString(dateLocale())
                   : "জানা নাই"}
                 <br />
                 ওষুধ {mergePreview.productCount}টি • বিক্রি{" "}

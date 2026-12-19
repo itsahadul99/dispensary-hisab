@@ -8,6 +8,7 @@ import {
 import { summarizeCashLedger } from "../domain/cashLedger";
 import { db, type DispensaryDb } from "./database";
 import { businessDateOf } from "./saleService";
+import { returnsProfitImpactForDate } from "./returnService";
 
 /** Today's completed sales with their items (report/home detail). */
 export async function listTodaySaleDetails(
@@ -76,11 +77,12 @@ export async function getTodaySummary(
     listTodaySaleDetails(database, asOfDate),
   ]);
   const summary = summarizeCashLedger(events);
+  const returnImpact = await returnsProfitImpactForDate(businessDate, database);
   return {
     businessDate,
     cashSalesPaisa: summary.cashSalesPaisa,
     expectedCashPaisa: summary.expectedCashPaisa,
-    profitPaisa: todayProfitPaisa(saleDetails),
+    profitPaisa: todayProfitPaisa(saleDetails) + returnImpact,
     saleCount: saleDetails.length,
   };
 }

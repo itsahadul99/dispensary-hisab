@@ -77,6 +77,7 @@ export async function completeSale(
       database.stockMovements,
       database.cashLedger,
       database.antibioticRegister,
+      database.saleReturns,
       database.heldBills,
       database.events,
     ],
@@ -176,6 +177,7 @@ export async function completeSale(
         const entries: AntibioticRegisterRecord[] = plan.registerEntries.map(
           (e) => ({
             id: newId("antibiotic"),
+            kind: e.kind,
             saleId: sale.id,
             productId: e.productId,
             productNameSnapshot: e.productNameSnapshot,
@@ -221,6 +223,12 @@ async function reverseSaleInTransaction(
   if (!sale) throw new SaleError("SALE_NOT_FOUND", "বিক্রি পাওয়া যায়নি");
   if (sale.status !== "completed")
     throw new SaleError("SALE_NOT_COMPLETED", "এই বিক্রি আগেই বাতিল");
+  if ((await database.saleReturns.where("saleId").equals(saleId).count()) > 0) {
+    throw new SaleError(
+      "HAS_RETURNS",
+      "এই বিক্রি থেকে ফেরত নেওয়া হয়েছে, তাই বাতিল/সংশোধন করা যাবে না",
+    );
+  }
   const items = await database.saleItems
     .where("saleId")
     .equals(saleId)
@@ -299,6 +307,7 @@ export async function undoSale(
       database.stockMovements,
       database.cashLedger,
       database.antibioticRegister,
+      database.saleReturns,
     ],
     () => reverseSaleInTransaction(saleId, database, deviceId, new Date()),
   );
@@ -419,11 +428,11 @@ export async function deleteHeldBill(
 export async function listAntibioticRegister(
   limit = 20,
   database: DispensaryDb = db,
+  kind: "antibiotic" | "controlled" = "antibiotic",
 ): Promise<AntibioticRegisterRecord[]> {
-  const entries = await database.antibioticRegister
-    .where("status")
-    .equals("active")
-    .toArray();
+  const entries = (
+    await database.antibioticRegister.where("status").equals("active").toArray()
+  ).filter((e) => (e.kind ?? "antibiotic") === kind);
   return entries
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);

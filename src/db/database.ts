@@ -113,6 +113,25 @@ export interface SupplierReturnRecord {
   deviceId: string;
   createdAt: string;
 }
+export interface SaleReturnRecord {
+  id: string;
+  saleId: string;
+  saleItemId: string;
+  productId: string;
+  batchId: string | null;
+  productNameSnapshot: string;
+  quantityBaseUnits: number;
+  form: "sealed" | "loose";
+  condition: "good" | "damaged" | "expired";
+  /** True when the goods went back into sellable batch stock. */
+  restocked: boolean;
+  refundPaisa: number;
+  costPaisa: number;
+  note: string | null;
+  businessDate: string;
+  deviceId: string;
+  createdAt: string;
+}
 export interface ShoppingListItemRecord {
   id: string;
   productId: string;
@@ -153,6 +172,8 @@ export interface HeldBillRecord {
 }
 export interface AntibioticRegisterRecord {
   id: string;
+  /** Absent on older rows = antibiotic. */
+  kind?: "antibiotic" | "controlled";
   saleId: string;
   productId: string;
   productNameSnapshot: string;
@@ -183,6 +204,7 @@ export class DispensaryDb extends Dexie {
   dayCloses!: EntityTable<DayCloseRecord, "id">;
   events!: EntityTable<SyncEventRecord, "id">;
   supplierReturns!: EntityTable<SupplierReturnRecord, "id">;
+  saleReturns!: EntityTable<SaleReturnRecord, "id">;
 
   constructor(name = "dispensary-hisab") {
     super(name);
@@ -223,6 +245,10 @@ export class DispensaryDb extends Dexie {
     // Phase 8: supplier returns (stock back to supplier, due/cash adjusted).
     this.version(6).stores({
       supplierReturns: "id, supplierId, productId, batchId, businessDate, createdAt",
+    });
+    // Customer returns (sealed / loose / damaged / expired) with cash refund.
+    this.version(7).stores({
+      saleReturns: "id, saleId, saleItemId, productId, businessDate, createdAt",
     });
   }
 }

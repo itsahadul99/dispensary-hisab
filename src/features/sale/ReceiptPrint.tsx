@@ -1,3 +1,4 @@
+import { dateLocale } from "../../i18n";
 import type { SaleItemRecord, SaleRecord } from "../../db/database";
 import { formatTaka } from "../../domain/money";
 
@@ -14,7 +15,7 @@ export function ReceiptPrint({
   sale: SaleRecord;
   items: SaleItemRecord[];
 }) {
-  const when = new Date(sale.createdAt).toLocaleString("bn-BD", {
+  const when = new Date(sale.createdAt).toLocaleString(dateLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",

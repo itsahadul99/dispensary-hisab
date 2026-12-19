@@ -1,3 +1,5 @@
+import { dateLocale } from "../../i18n";
+import { tr } from "../../i18n";
 import { useState } from "react";
 import { ScreenHeader } from "../../components/StatusBadge";
 import { newId } from "../../db/database";
@@ -115,12 +117,12 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
         note: payNotes[supplierId] || null,
       });
       setMessage(
-        `${supplierName} কে ${formatTaka(amountPaisa)} দেওয়া হয়েছে ` +
+        tr(`${supplierName} কে ${formatTaka(amountPaisa)} দেওয়া হয়েছে `) +
           (result.balanceAfterPaisa > 0
-            ? `বাকি এখন ${formatTaka(result.balanceAfterPaisa)}`
+            ? tr(`বাকি এখন ${formatTaka(result.balanceAfterPaisa)}`)
             : result.balanceAfterPaisa < 0
-              ? `অগ্রিম এখন ${formatTaka(-result.balanceAfterPaisa)}`
-              : "বাকি শেষ"),
+              ? tr(`অগ্রিম এখন ${formatTaka(-result.balanceAfterPaisa)}`)
+              : tr("বাকি শেষ")),
       );
       setPayAmounts((prev) => ({ ...prev, [supplierId]: "" }));
       setPayNotes((prev) => ({ ...prev, [supplierId]: "" }));
@@ -154,10 +156,10 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
         reason: returnReason,
       });
       setMessage(
-        `${supplierName} কে ${entry.productName} ফেরত হয়েছে, মূল্য ${formatTaka(result.record.valuePaisa)}` +
+        tr(`${supplierName} কে ${entry.productName} ফেরত হয়েছে, মূল্য ${formatTaka(result.record.valuePaisa)}`) +
           (returnSettlement === "cash_refund"
-            ? " — নগদ ফেরত পেয়েছেন"
-            : ` — বাকি এখন ${formatTaka(Math.max(0, result.balanceAfterPaisa))}`),
+            ? tr(" — নগদ ফেরত পেয়েছেন")
+            : tr(` — বাকি এখন ${formatTaka(Math.max(0, result.balanceAfterPaisa))}`)),
       );
       setReturnQty("");
       setReturnBatchId("");
@@ -248,7 +250,7 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                   {row.phone ? `ফোন ${row.phone} • ` : ""}
                   {row.company ? `${row.company} • ` : ""}
                   {row.oldestDueAt
-                    ? `সবচেয়ে পুরানো বাকি: ${new Date(row.oldestDueAt).toLocaleDateString("bn-BD")}`
+                    ? `সবচেয়ে পুরানো বাকি: ${new Date(row.oldestDueAt).toLocaleDateString(dateLocale())}`
                     : row.openingDuePaisa > 0
                       ? "শুরুর বাকি আছে"
                       : "বাকি নাই"}
@@ -424,7 +426,7 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                     <span className="font-semibold text-ink">
                       {entry.labelBangla}
                       <span className="block text-base font-medium text-ink3">
-                        {new Date(entry.createdAt).toLocaleString("bn-BD")}
+                        {new Date(entry.createdAt).toLocaleString(dateLocale())}
                       </span>
                       {entry.memoPhotoDataUrl && (
                         <button type="button" onClick={() => setMemoFull(entry.memoPhotoDataUrl ?? null)} className="mt-1 block">

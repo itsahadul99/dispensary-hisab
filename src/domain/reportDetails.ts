@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type {
   PurchaseItemRecord,
   PurchaseRecord,
@@ -109,7 +110,7 @@ export function buildPurchaseDetails(
                 product.baseUnit,
               ).label +
               (item.freeQuantityBaseUnits > 0
-                ? ` (বোনাস ${item.freeQuantityBaseUnits})`
+                ? tr(` (বোনাস ${item.freeQuantityBaseUnits})`)
                 : "")
             : `${totalQty}`,
         };

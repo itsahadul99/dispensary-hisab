@@ -53,6 +53,8 @@ export interface PlannedSaleItem {
 }
 
 export interface PlannedRegisterEntry {
+  /** Which legal register this row belongs to (spec 9.10 / 9.11). */
+  kind: 'antibiotic' | 'controlled';
   productId: string;
   productNameSnapshot: string;
   strength: string;
@@ -201,8 +203,20 @@ export function planSale(
       });
     }
 
+    if (product.isControlled) {
+      registerEntries.push({
+        kind: 'controlled',
+        productId: product.id,
+        productNameSnapshot: productDisplayName(product),
+        strength: product.strength,
+        quantityBaseUnits: result.requestedBaseUnits,
+        prescriptionReference: options.prescriptionReference?.trim() || null,
+        totalPaisa: result.totalMrpPaisa,
+      });
+    }
     if (product.isAntibiotic) {
       registerEntries.push({
+        kind: 'antibiotic',
         productId: product.id,
         productNameSnapshot: productDisplayName(product),
         strength: product.strength,

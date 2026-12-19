@@ -1,15 +1,35 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ensureEventBackfill } from "../db/eventService";
 import { ensureSeedData } from "../db/seed";
 import type { AppScreen } from "../domain/types";
-import { CashShellView } from "../features/cash/CashShellView";
 import { HomeView } from "../features/home/HomeView";
-import { PurchaseShellView } from "../features/purchase/PurchaseShellView";
-import { ReportsShellView } from "../features/reports/ReportsShellView";
-import { SaleShellView } from "../features/sale/SaleShellView";
-import { SettingsShellView } from "../features/settings/SettingsShellView";
-import { StockShellView } from "../features/stock/StockShellView";
-import { SuppliersShellView } from "../features/suppliers/SuppliersShellView";
+import { LockGate } from "../components/LockGate";
+import { registerBackButton, requestPersistentStorage } from "../platform/platform";
+import { confirmLeave } from "./dirtyGuard";
+
+// Heavy screens load on demand so a cheap phone opens Home fast. The
+// service worker precaches every chunk, so they still work offline.
+const SaleShellView = lazy(() =>
+  import("../features/sale/SaleShellView").then((m) => ({ default: m.SaleShellView })),
+);
+const StockShellView = lazy(() =>
+  import("../features/stock/StockShellView").then((m) => ({ default: m.StockShellView })),
+);
+const PurchaseShellView = lazy(() =>
+  import("../features/purchase/PurchaseShellView").then((m) => ({ default: m.PurchaseShellView })),
+);
+const CashShellView = lazy(() =>
+  import("../features/cash/CashShellView").then((m) => ({ default: m.CashShellView })),
+);
+const SuppliersShellView = lazy(() =>
+  import("../features/suppliers/SuppliersShellView").then((m) => ({ default: m.SuppliersShellView })),
+);
+const ReportsShellView = lazy(() =>
+  import("../features/reports/ReportsShellView").then((m) => ({ default: m.ReportsShellView })),
+);
+const SettingsShellView = lazy(() =>
+  import("../features/settings/SettingsShellView").then((m) => ({ default: m.SettingsShellView })),
+);
 import { AppShell } from "./AppShell";
 import {
   isValidScreenHash,
@@ -60,6 +80,9 @@ export function App() {
   }, []);
 
   const navigate = useCallback((screen: AppScreen, nextDetail?: string) => {
+    if (screen !== parseHashToScreen(window.location.hash) && !confirmLeave()) {
+      return;
+    }
     const hash = screenToHash(screen, nextDetail);
     if (window.location.hash === hash) {
       setActiveScreen(screen);
@@ -72,6 +95,24 @@ export function App() {
   }, []);
 
   const goHome = useCallback(() => navigate("home"), [navigate]);
+
+  // Ask the browser to keep shop data from being evicted (best effort).
+  useEffect(() => {
+    void requestPersistentStorage();
+  }, []);
+
+  // Android back: go Home first, only minimize from Home. Never drop a bill.
+  const screenRef = useRef(activeScreen);
+  screenRef.current = activeScreen;
+  useEffect(
+    () =>
+      registerBackButton(() => {
+        if (screenRef.current === "home") return false;
+        navigate("home");
+        return true;
+      }),
+    [navigate],
+  );
 
   if (dbError) {
     return (
@@ -104,7 +145,13 @@ export function App() {
   }
 
   return (
+    <LockGate>
     <AppShell activeScreen={activeScreen} onNavigate={navigate}>
+      <Suspense
+        fallback={
+          <p className="p-6 text-center text-lg text-ink2">লোড হচ্ছে…</p>
+        }
+      >
       {activeScreen === "home" && <HomeView onNavigate={navigate} />}
       {activeScreen === "sale" && <SaleShellView onBack={goHome} />}
       {activeScreen === "stock" && (
@@ -117,6 +164,8 @@ export function App() {
         <ReportsShellView key={detail ?? "summary"} onBack={goHome} initialDetail={detail} />
       )}
       {activeScreen === "settings" && <SettingsShellView onBack={goHome} onNavigate={navigate} />}
+      </Suspense>
     </AppShell>
+    </LockGate>
   );
 }

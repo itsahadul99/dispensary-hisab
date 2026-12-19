@@ -15,7 +15,7 @@ export function OfflineSyncBadge({ isOnline }: { isOnline: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-lg bg-warnbg px-3 py-1.5 text-base font-semibold text-warnink">
       <WifiOff className="h-5 w-5" aria-hidden="true" />
-      ইন্টারনেট পেলে সেভ হবে
+      অফলাইন — হিসাব এই ফোনে সেভ হচ্ছে
     </span>
   );
 }

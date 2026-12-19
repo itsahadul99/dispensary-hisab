@@ -1,4 +1,7 @@
+import { tr } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { setDirty } from "../../app/dirtyGuard";
+import { CustomerReturnPanel } from "./CustomerReturnPanel";
 import { PauseCircle, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ScreenHeader } from "../../components/StatusBadge";
 import { MedicineSearchField } from "../../components/MedicineSearchField";
@@ -66,6 +69,12 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   const [saleAttemptId, setSaleAttemptId] = useState(() => newId("sale"));
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
   const [heldBillId, setHeldBillId] = useState<string | null>(null);
+  const [showReturn, setShowReturn] = useState(false);
+
+  useEffect(() => {
+    setDirty("sale", lines.length > 0);
+    return () => setDirty("sale", false);
+  }, [lines.length]);
 
   const { data } = useLiveData(async () => {
     const [products, batches, recentIds, held, last, register] =
@@ -154,6 +163,22 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
     ],
   );
   const plan = preview.ok ? preview.plan : null;
+  // Flags come from the cart itself, not the plan, because a controlled
+  // medicine blocks the plan until the Rx/reason below is filled in.
+  const cartFlags = useMemo(() => {
+    const byId = new Map(products.map((p) => [p.id, p]));
+    let anti = false;
+    let rx = false;
+    let controlled = false;
+    for (const line of lines) {
+      const p = byId.get(line.productId);
+      if (!p) continue;
+      anti = anti || p.isAntibiotic;
+      rx = rx || p.isPrescriptionOnly;
+      controlled = controlled || p.isControlled;
+    }
+    return { anti, rx, controlled };
+  }, [lines, products]);
   const gavePaisa = parseTaka(gaveText);
   const totalPaisa = plan?.totalPaisa ?? 0;
   const changePaisa = gavePaisa >= totalPaisa ? gavePaisa - totalPaisa : 0;
@@ -225,12 +250,12 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
         heldBillId,
       });
       setMessage(
-        `বিক্রি সেভ হয়েছে মোট ${formatTaka(result.sale.totalPaisa)}` +
+        tr(`বিক্রি সেভ হয়েছে মোট ${formatTaka(result.sale.totalPaisa)}`) +
           (result.sale.changePaisa > 0
-            ? `, ফেরত ${formatTaka(result.sale.changePaisa)}`
+            ? tr(`, ফেরত ${formatTaka(result.sale.changePaisa)}`)
             : "") +
           (result.sale.bakiPaisa > 0
-            ? `, বাকি ${formatTaka(result.sale.bakiPaisa)}`
+            ? tr(`, বাকি ${formatTaka(result.sale.bakiPaisa)}`)
             : ""),
       );
       resetCart();
@@ -323,6 +348,16 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
         subtitle="নগদ বিক্রি • পিস / স্ট্রিপ / বক্স"
         onBack={onBack}
       />
+      <button
+        type="button"
+        onClick={() => setShowReturn((v) => !v)}
+        className="min-h-12 rounded-xl border border-line bg-card px-4 text-lg font-bold text-ink2"
+      >
+        {showReturn ? "ফেরত বন্ধ করুন" : "গ্রাহক ফেরত দিতে এসেছে"}
+      </button>
+      {showReturn ? (
+        <CustomerReturnPanel onClose={() => setShowReturn(false)} />
+      ) : null}
       {message ? (
         <p className="rounded-xl bg-accentsoft p-3 font-bold text-accentdark">
           {message}
@@ -389,6 +424,11 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                   {p.isAntibiotic ? (
                     <span className="ml-2 rounded bg-dangerbg px-2 py-0.5 text-base font-bold text-dangerink">
                       অ্যান্টিবায়োটিক
+                    </span>
+                  ) : null}
+                  {p.isControlled ? (
+                    <span className="ml-2 rounded bg-dangerink px-2 py-0.5 text-base font-bold text-white">
+                      নিয়ন্ত্রিত
                     </span>
                   ) : null}
                   <span className="block text-base text-ink2">
@@ -657,15 +697,27 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
             </div>
           ) : null}
 
-          {plan && (plan.hasAntibiotic || plan.hasPrescriptionOnly) ? (
-            <div className="space-y-2 rounded-xl bg-dangerbg p-3">
+          {cartFlags.anti || cartFlags.rx || cartFlags.controlled ? (
+            <div
+              className={`space-y-2 rounded-xl p-3 ${
+                cartFlags.controlled && !prescriptionRef.trim()
+                  ? "border-2 border-dangerink bg-dangerbg"
+                  : "bg-dangerbg"
+              }`}
+            >
               <p className="font-bold text-dangerink">
-                অ্যান্টিবায়োটিক / প্রেসক্রিপশন লাগবে — রেজিস্টারে এন্ট্রি হবে
+                {cartFlags.controlled
+                  ? "নিয়ন্ত্রিত ওষুধ — প্রেসক্রিপশন নম্বর বা বিক্রির কারণ লিখতেই হবে। আলাদা রেজিস্টারে এন্ট্রি হবে।"
+                  : "অ্যান্টিবায়োটিক / প্রেসক্রিপশন লাগবে — রেজিস্টারে এন্ট্রি হবে"}
               </p>
               <input
                 value={prescriptionRef}
                 onChange={(e) => setPrescriptionRef(e.target.value)}
-                placeholder="প্রেসক্রিপশন রেফারেন্স (ঐচ্ছিক)"
+                placeholder={
+                  cartFlags.controlled
+                    ? "প্রেসক্রিপশন নম্বর / কারণ (বাধ্যতামূলক)"
+                    : "প্রেসক্রিপশন রেফারেন্স (ঐচ্ছিক)"
+                }
                 className={inputCls}
               />
             </div>

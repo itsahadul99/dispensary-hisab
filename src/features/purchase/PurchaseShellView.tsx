@@ -1,4 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { dateLocale } from "../../i18n";
+import { tr } from "../../i18n";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { setDirty } from "../../app/dirtyGuard";
 import {
   ClipboardList,
   PauseCircle,
@@ -82,6 +85,11 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState("");
   const [errorText, setErrorText] = useState("");
   const [attemptId, setAttemptId] = useState(() => newId("purchase"));
+
+  useEffect(() => {
+    setDirty("purchase", lines.length > 0);
+    return () => setDirty("purchase", false);
+  }, [lines.length]);
   const editor = useMedicineEditor();
 
   const { data } = useLiveData(async () => {
@@ -273,13 +281,13 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             boughtShoppingItemIds,
           });
       setMessage(
-        `কেনা সেভ হয়েছে বিল ${formatTaka(result.purchase.totalBillPaisa)}, ` +
-          `নগদ ${formatTaka(result.purchase.cashPaidPaisa)}` +
+        tr(`কেনা সেভ হয়েছে বিল ${formatTaka(result.purchase.totalBillPaisa)}, `) +
+          tr(`নগদ ${formatTaka(result.purchase.cashPaidPaisa)}`) +
           (result.purchase.duePaisa > 0
-            ? `, বাকি ${formatTaka(result.purchase.duePaisa)}`
+            ? tr(`, বাকি ${formatTaka(result.purchase.duePaisa)}`)
             : "") +
           (result.purchase.duePaisa < 0
-            ? `, অগ্রিম ${formatTaka(-result.purchase.duePaisa)}`
+            ? tr(`, অগ্রিম ${formatTaka(-result.purchase.duePaisa)}`)
             : ""),
       );
       resetForm();
@@ -320,11 +328,11 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
         pendingEntry: true,
       });
       setMessage(
-        `দ্রুত রিসিভ সেভ হয়েছে ⏳ বিল ${formatTaka(result.purchase.totalBillPaisa)}` +
+        tr(`দ্রুত রিসিভ সেভ হয়েছে ⏳ বিল ${formatTaka(result.purchase.totalBillPaisa)}`) +
           (result.purchase.duePaisa > 0
-            ? `, বাকি ${formatTaka(result.purchase.duePaisa)}`
+            ? tr(`, বাকি ${formatTaka(result.purchase.duePaisa)}`)
             : "") +
-          " — লাইন এন্ট্রি বাকি, স্টক এখনো বাড়ে নাই",
+          tr(" — লাইন এন্ট্রি বাকি, স্টক এখনো বাড়ে নাই"),
       );
       resetForm();
     } catch (e) {
@@ -389,7 +397,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                       "সরবরাহকারী")
                     : "সরবরাহকারী নাই"}
                   {" · "}
-                  {new Date(purchase.createdAt).toLocaleDateString("bn-BD")}
+                  {new Date(purchase.createdAt).toLocaleDateString(dateLocale())}
                 </span>
                 <span className="tabular-nums">
                   বিল {formatTaka(purchase.totalBillPaisa)}

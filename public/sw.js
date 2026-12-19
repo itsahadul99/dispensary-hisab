@@ -1,30 +1,30 @@
-/* Dispensary Hisab service worker — offline app shell for laptop PWA.
- * Bump CACHE_VERSION when the shell caching rules change. Hashed JS/CSS
- * assets are cached at runtime; navigations are network-first so a new
- * deploy is picked up immediately when online, and the cached shell
- * opens the app offline. Shop data lives in IndexedDB (Dexie) and is
- * never touched by this worker. Hash routes (#/sale) need no server
- * rewrites and keep working offline.
+/* Dispensary Hisab service worker — offline app shell for the laptop PWA.
+ *
+ * BUILD_ID is stamped per build by vite.config.ts (so every deploy changes
+ * this file and the browser detects the update). On install the worker
+ * precaches every built file listed in precache-manifest.json, so code-split
+ * screens work offline even if never opened before. A new version waits
+ * until the owner taps "update" in the app (never swaps mid-bill).
+ * Shop data lives in IndexedDB and is never touched by this worker.
  */
-const CACHE_VERSION = 'v1';
-const SHELL_CACHE = `dispensary-hisab-shell-${CACHE_VERSION}`;
-const ASSET_CACHE = `dispensary-hisab-assets-${CACHE_VERSION}`;
-const SHELL_URLS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icons/icon.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/maskable-512.png',
-];
+const BUILD_ID = '__BUILD_ID__';
+const CACHE = `dispensary-hisab-${BUILD_ID}`;
+const SHELL_URLS = ['/', '/index.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_URLS))
-      .then(() => self.skipWaiting()),
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(SHELL_URLS);
+      try {
+        const response = await fetch('/precache-manifest.json', { cache: 'no-store' });
+        const { files } = await response.json();
+        // Best effort per file: one missing asset must not block install.
+        await Promise.allSettled(files.map((url) => cache.add(url)));
+      } catch {
+        // Manifest missing (dev build): runtime caching below still works.
+      }
+    })(),
   );
 });
 
@@ -35,7 +35,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== SHELL_CACHE && key !== ASSET_CACHE)
+            .filter((key) => key.startsWith('dispensary-hisab-') && key !== CACHE)
             .map((key) => caches.delete(key)),
         ),
       )
@@ -43,20 +43,25 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === '/sw.js' || url.pathname === '/precache-manifest.json') return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches
-            .open(SHELL_CACHE)
-            .then((cache) => cache.put('/index.html', copy));
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put('/index.html', copy));
+          }
           return response;
         })
         .catch(() =>
@@ -68,15 +73,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets (hashed bundles, icons, manifest):
-  // cache-first, then network and store for offline use.
   event.respondWith(
     caches.match(request, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
         if (response.ok) {
           const copy = response.clone();
-          caches.open(ASSET_CACHE).then((cache) => cache.put(request, copy));
+          caches.open(CACHE).then((cache) => cache.put(request, copy));
         }
         return response;
       });

@@ -1,3 +1,4 @@
+import { dateLocale } from "../../i18n";
 import { useState } from "react";
 import { ScreenHeader } from "../../components/StatusBadge";
 import {
@@ -16,6 +17,8 @@ import { listStockRows } from "../../db/repositories";
 import { listBatchHealthEntries } from "../../db/stockService";
 import { listSupplierBalances } from "../../db/purchaseService";
 import { useLiveData } from "../../db/useLiveData";
+import { listAntibioticRegister } from "../../db/saleService";
+import { db } from "../../db/database";
 import { cashLedgerTypeLabelBangla } from "../../domain/cashLedger";
 import { formatTaka } from "../../domain/money";
 import {
@@ -25,11 +28,12 @@ import {
 
 type ReportDetail =
   | "within30" | "within60" | "within90" | "expired" | "quarantine"
-  | "low" | "cash" | "sales" | "purchases" | "due";
+  | "low" | "cash" | "sales" | "purchases" | "due"
+  | "antibiotic" | "controlled" | "returns";
 
 const DETAIL_KEYS: ReportDetail[] = [
   "within30","within60","within90","expired","quarantine",
-  "low","cash","sales","purchases","due",
+  "low","cash","sales","purchases","due","antibiotic","controlled","returns",
 ];
 
 function BatchDetailList({
@@ -63,13 +67,17 @@ export function ReportsShellView({ onBack, initialDetail }: {
       ? (initialDetail as ReportDetail) : null,
   );
   const { data } = useLiveData(async () => {
-    const [entries, rows, cash, todaySales, recentSales, purchases, balances] =
+    const [entries, rows, cash, todaySales, recentSales, purchases, balances,
+      antibiotic, controlled, returns] =
       await Promise.all([
         listBatchHealthEntries(), listStockRows(), getCashDayView(),
         listTodaySaleDetails(), listRecentSaleDetails(20),
         listPurchaseDetails(undefined, 20), listSupplierBalances(),
+        listAntibioticRegister(200, db, "antibiotic"),
+        listAntibioticRegister(200, db, "controlled"),
+        db.saleReturns.orderBy("createdAt").reverse().limit(100).toArray(),
       ]);
-    return { buckets: bucketExpiryEntries(entries), rows, cash, todaySales, recentSales, purchases, balances };
+    return { buckets: bucketExpiryEntries(entries), rows, cash, todaySales, recentSales, purchases, balances, antibiotic, controlled, returns };
   }, []);
 
   const editor = useMedicineEditor();
@@ -99,6 +107,10 @@ export function ReportsShellView({ onBack, initialDetail }: {
       sub: formatTaka(todayPurchases.reduce((s, p) => s + p.purchase.totalBillPaisa, 0)) },
     { key: "due", title: "সরবরাহকারী বাকি", value: formatTaka(totalDue),
       sub: `${dueRows.filter((b) => b.balancePaisa > 0).length} জনের বাকি` },
+    { key: "antibiotic", title: "অ্যান্টিবায়োটিক রেজিস্টার", value: `${data.antibiotic.length}টি`, sub: "তারিখ, ওষুধ, পরিমাণ, Rx" },
+    { key: "controlled", title: "নিয়ন্ত্রিত ওষুধ রেজিস্টার", value: `${data.controlled.length}টি`, sub: "আলাদা রেজিস্টার" },
+    { key: "returns", title: "গ্রাহক ফেরত", value: `${data.returns.length}টি`,
+      sub: formatTaka(data.returns.reduce((s, r) => s + r.refundPaisa, 0)) },
   ] : [];
 
   const detailTitle = cards.find((c) => c.key === detail)?.title ?? "বিস্তারিত";
@@ -170,7 +182,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
                           {cashLedgerTypeLabelBangla(event.type)}
                           {event.note ? <span className="font-semibold text-ink2"> — {event.note}</span> : null}
                           <span className="block text-base font-medium text-ink3">
-                            {new Date(event.createdAt).toLocaleString("bn-BD")}
+                            {new Date(event.createdAt).toLocaleString(dateLocale())}
                           </span>
                         </span>
                         <span className={`font-bold tabular-nums ${event.amountPaisa >= 0 ? "text-accentdark" : "text-dangerink"}`}>
@@ -191,7 +203,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
                       <div key={sale.id} className="rounded-xl bg-raised px-4 py-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-bold tabular-nums">
-                            {sale.businessDate} • {new Date(sale.createdAt).toLocaleTimeString("bn-BD")}
+                            {sale.businessDate} • {new Date(sale.createdAt).toLocaleTimeString(dateLocale())}
                             {sale.bakiPaisa > 0 ? ` • বাকি ${formatTaka(sale.bakiPaisa)}${sale.bakiName ? ` (${sale.bakiName})` : ""}` : ""}
                           </p>
                           <p className="text-lg font-bold tabular-nums">
@@ -257,6 +269,43 @@ export function ReportsShellView({ onBack, initialDetail }: {
                 )
               ) : null}
 
+              {detail === "antibiotic" || detail === "controlled" ? (
+                (detail === "antibiotic" ? data.antibiotic : data.controlled).length === 0 ? (
+                  <EmptyState>রেজিস্টারে কোনো এন্ট্রি নাই</EmptyState>
+                ) : (
+                  <div className="space-y-2">
+                    {(detail === "antibiotic" ? data.antibiotic : data.controlled).map((e) => (
+                      <div key={e.id} className="rounded-xl bg-raised px-4 py-3">
+                        <p className="text-lg font-bold">{e.productNameSnapshot} {e.strength}</p>
+                        <p className="text-base text-ink2 tabular-nums">
+                          {e.businessDate} • {e.quantityBaseUnits} পিস • {formatTaka(e.totalPaisa)}
+                          {e.prescriptionReference ? ` • Rx/কারণ: ${e.prescriptionReference}` : " • Rx দেওয়া হয়নি"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : null}
+
+              {detail === "returns" ? (
+                data.returns.length === 0 ? (
+                  <EmptyState>কোনো ফেরত নাই</EmptyState>
+                ) : (
+                  <div className="space-y-2">
+                    {data.returns.map((r) => (
+                      <div key={r.id} className="rounded-xl bg-raised px-4 py-3">
+                        <p className="text-lg font-bold">{r.productNameSnapshot} × {r.quantityBaseUnits}</p>
+                        <p className="text-base text-ink2 tabular-nums">
+                          {r.businessDate} • ফেরত {formatTaka(r.refundPaisa)} •{" "}
+                          {r.restocked ? "স্টকে ফিরেছে" : "স্টকে ফেরেনি"}
+                          {r.note ? ` • ${r.note}` : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : null}
+
               {detail === "due" ? (
                 dueRows.length === 0 ? (
                   <EmptyState>কারো বাকি নাই</EmptyState>
@@ -269,7 +318,7 @@ export function ReportsShellView({ onBack, initialDetail }: {
                           <p className="text-base text-ink2">
                             {row.phone ? `ফোন ${row.phone} • ` : ""}
                             {row.oldestDueAt
-                              ? `সবচেয়ে পুরানো বাকি ${new Date(row.oldestDueAt).toLocaleDateString("bn-BD")}`
+                              ? `সবচেয়ে পুরানো বাকি ${new Date(row.oldestDueAt).toLocaleDateString(dateLocale())}`
                               : row.openingDuePaisa > 0 ? "শুরুর বাকি" : ""}
                           </p>
                         </div>

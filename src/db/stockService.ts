@@ -336,6 +336,7 @@ export async function editProductOnly(
       aliases: productInput.aliases.map((a) => a.trim()).filter(Boolean),
       isAntibiotic: productInput.isAntibiotic,
       isPrescriptionOnly: productInput.isPrescriptionOnly,
+      isControlled: productInput.isControlled ?? product.isControlled,
       updatedAt: nowIso,
     };
     await database.products.put(updated);

@@ -20,14 +20,20 @@
 @layer base {
   html {
     font-size: 17px;
+    /* Per-glyph fallback: the bundled Noto Sans Bengali only covers Bangla
+       letters, so Latin text (English mode, medicine names) uses a clean
+       system sans instead of the serif Latin of Bangla fonts. */
     font-family:
       "Noto Sans Bengali",
-      "Hind Siliguri",
-      "Kalpurush",
-      "Vrinda",
       "Segoe UI",
       system-ui,
       -apple-system,
+      Roboto,
+      "Helvetica Neue",
+      Arial,
+      "Hind Siliguri",
+      "Kalpurush",
+      "Vrinda",
       sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
@@ -88,7 +94,7 @@
     padding: 4mm;
     color: #000;
     background: #fff;
-    font-family: "Noto Sans Bengali", "Hind Siliguri", sans-serif;
+    font-family: "Noto Sans Bengali", "Segoe UI", Arial, "Hind Siliguri", sans-serif;
   }
   @page {
     size: 80mm auto;

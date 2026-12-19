@@ -1,3 +1,4 @@
+import { dateLocale, getLang, saveLang, type Lang } from "../i18n";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   BarChart3,
@@ -9,7 +10,11 @@ import {
   ShoppingBag,
   Users,
 } from "lucide-react";
+import { AppNotices } from "../components/AppNotices";
+import { getMetaValue } from "../db/eventService";
+import { useLiveData } from "../db/useLiveData";
 import { OfflineSyncBadge } from "../components/StatusBadge";
+import { confirmLeave, hasUnsavedWork } from "./dirtyGuard";
 import type { AppScreen } from "../domain/types";
 import {
   FOCUS_SEARCH_EVENT,
@@ -50,6 +55,19 @@ export function AppShell({
   onNavigate,
   children,
 }: AppShellProps) {
+  const { data: names } = useLiveData(async () => ({
+    shop: ((await getMetaValue("shopName")) ?? "").trim(),
+    device: ((await getMetaValue("deviceName")) ?? "").trim(),
+  }));
+  const shopName = names?.shop ?? "";
+  const appTitle = shopName || "ডিসপেনসারি হিসাব";
+
+  useEffect(() => {
+    document.title = shopName
+      ? `${shopName} — ডিসপেনসারি হিসাব`
+      : "ডিসপেনসারি হিসাব — স্থানীয় ওষুধের দোকান";
+  }, [shopName]);
+
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== "undefined" ? navigator.onLine : true,
   );
@@ -100,7 +118,7 @@ export function AppShell({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeScreen, onNavigate]);
 
-  const todayFormatted = new Intl.DateTimeFormat("bn-BD", {
+  const todayFormatted = new Intl.DateTimeFormat(dateLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -114,20 +132,44 @@ export function AppShell({
           <button
             type="button"
             onClick={() => onNavigate("home")}
-            className="flex min-h-12 items-center gap-2.5 text-left"
+            className="flex min-h-12 min-w-0 items-center gap-2.5 text-left"
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-lg font-bold text-white">
               Rx
             </span>
-            <div>
-              <h1 className="text-base font-bold text-ink sm:text-lg">
-                ডিসপেনসারি হিসাব
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold text-ink sm:text-lg">
+                {appTitle}
               </h1>
-              <p className="text-base text-ink2">{todayFormatted}</p>
+              <p className="truncate text-base text-ink2">
+                {todayFormatted}
+                {names?.device ? ` • ${names.device}` : ""}
+              </p>
             </div>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            {/* data-no-i18n: language names always stay in their own language */}
+            <select
+              data-no-i18n
+              aria-label="Language / ভাষা"
+              value={getLang()}
+              onChange={(e) => {
+                const next = e.target.value as Lang;
+                if (next === getLang()) return;
+                // The page reloads to switch language; never drop an open bill.
+                if (!confirmLeave()) {
+                  e.target.value = getLang();
+                  return;
+                }
+                saveLang(next);
+                window.location.reload();
+              }}
+              className="min-h-12 rounded-xl border border-line bg-card px-3 text-base font-bold text-ink"
+            >
+              <option value="bn">বাংলা</option>
+              <option value="en">English</option>
+            </select>
             <OfflineSyncBadge isOnline={isOnline} />
           </div>
         </div>
@@ -226,7 +268,10 @@ export function AppShell({
         </aside>
 
         {/* Main Screen Content */}
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1 space-y-4">
+          <AppNotices hasUnsavedWork={hasUnsavedWork} />
+          {children}
+        </main>
       </div>
 
       {/* Android-first Bottom Navigation Bar */}

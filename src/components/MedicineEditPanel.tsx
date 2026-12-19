@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useMemo, useState } from "react";
 import type { StockRow } from "../db/repositories";
 import { editProductAndBatch, editProductOnly } from "../db/stockService";
@@ -65,6 +66,7 @@ export function MedicineEditPanel({
   const [isPrescriptionOnly, setIsPrescriptionOnly] = useState(
     product.isPrescriptionOnly,
   );
+  const [isControlled, setIsControlled] = useState(product.isControlled);
 
   const split = useMemo(
     () =>
@@ -138,6 +140,7 @@ export function MedicineEditPanel({
       aliases: aliases.split(","),
       isAntibiotic,
       isPrescriptionOnly,
+      isControlled,
     };
     try {
       if (!batch) {
@@ -165,9 +168,9 @@ export function MedicineEditPanel({
       );
       if (!first.saved) {
         const ok = window.confirm(
-          "সাবধান:\n" +
+          tr("সাবধান:\n") +
             first.plan.confirmReasonsBangla.join("\n") +
-            "\n\nঠিক আছে, সেভ করব?",
+            tr("\n\nঠিক আছে, সেভ করব?"),
         );
         if (!ok) {
           setSaving(false);
@@ -355,6 +358,15 @@ export function MedicineEditPanel({
               onChange={(e) => setIsPrescriptionOnly(e.target.checked)}
             />
             প্রেসক্রিপশন লাগে
+          </label>
+          <label className="flex min-h-12 items-center gap-2 font-bold">
+            <input
+              type="checkbox"
+              className="h-6 w-6"
+              checked={isControlled}
+              onChange={(e) => setIsControlled(e.target.checked)}
+            />
+            নিয়ন্ত্রিত ওষুধ (আলাদা রেজিস্টার)
           </label>
         </div>
       </div>

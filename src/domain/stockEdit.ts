@@ -27,6 +27,7 @@ export interface ProductEditInput {
   aliases: string[];
   isAntibiotic: boolean;
   isPrescriptionOnly: boolean;
+  isControlled?: boolean;
 }
 
 export interface BatchEditInput {
@@ -200,6 +201,7 @@ export function planStockEdit(
       .map((a) => a.trim())
       .filter((a) => a.length > 0),
     isAntibiotic: productInput.isAntibiotic,
+    isControlled: productInput.isControlled ?? product.isControlled,
     isPrescriptionOnly: productInput.isPrescriptionOnly,
     updatedAt: nowIso,
   };

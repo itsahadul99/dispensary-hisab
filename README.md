@@ -41,6 +41,8 @@ Demo prices are examples only, not real MRP. Delete demo data from Settings befo
 
 MVP phases 1-7 are complete. Next is the 14-day pilot in one real shop (below), then fix only what blocks daily use. Do not build Not-in-MVP features from `docs/PROJECT.md`.
 
+- Phase 9: production hardening — persistent-storage request, backup nudges (Home, day-close, Settings) with WhatsApp/Drive share-sheet backup (Android share + Web Share), bundled Bangla font, Android back button (Home first, never drops an open bill), wrong-clock warning, optional 4-digit PIN lock (per device, auto-lock, hide profit/supplier due, shop-name recovery), customer returns (sealed/loose/damaged/expired, cash refund, blocks undo after return), controlled-medicine flag + separate register, antibiotic/controlled/returns reports, catalog CSV import with preview, code-split screens, service worker that precaches every chunk and asks before updating, CI. Also fixed: supplier returns were missing from merge import.
+
 ## Moving data between phone and laptop (merge import)
 
 Settings → পুরো ব্যাকআপ ডাউনলোড (JSON) on one device, then Settings →

@@ -230,3 +230,12 @@ export function evaluateCashPayment(
     bakiPaisa: finalTotalPaisa - customerGavePaisa,
   };
 }
+
+/** Forgiving taka text -> paisa for form fields; bad/negative input is 0. */
+export function parseTaka(text: string): number {
+  try {
+    return Math.max(0, takaToPaisa(text || "0"));
+  } catch {
+    return 0;
+  }
+}

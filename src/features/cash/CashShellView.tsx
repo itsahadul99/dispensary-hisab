@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { BackupNudge } from "../../components/BackupNudge";
 import { ScreenHeader } from "../../components/StatusBadge";
 import {
   addManualCashEntry,
@@ -174,6 +175,7 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
         subtitle="ক্যাশ ড্রয়ার, খরচ, মালিকের জমা/তোলা ও দিন শেষ"
         onBack={onBack}
       />
+      <BackupNudge />
       {error ? (
         <p className="rounded-xl bg-dangerbg p-3 font-bold text-dangerink">
           {error}

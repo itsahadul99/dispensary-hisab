@@ -33,6 +33,8 @@ export type SyncEventType =
   | "supplier_edited"
   | "supplier_payment"
   | "supplier_return"
+  | "customer_return"
+  | "catalog_imported"
   | "memo_photo_attached"
   | "memo_photo_removed"
   | "shopping_list_changed"
@@ -197,6 +199,8 @@ export const APPEND_ONLY_TABLES = [
   "cashLedger",
   "antibioticRegister",
   "dayCloses",
+  "supplierReturns",
+  "saleReturns",
 ] as const;
 
 export const MUTABLE_TABLES = [

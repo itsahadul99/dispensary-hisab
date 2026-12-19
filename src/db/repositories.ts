@@ -175,6 +175,7 @@ export interface NewProductInput {
   lowStockThresholdBaseUnits?: number;
   isAntibiotic?: boolean;
   isPrescriptionOnly?: boolean;
+  isControlled?: boolean;
 }
 
 export async function addProduct(
@@ -209,7 +210,7 @@ export async function addProduct(
       (input.piecesPerStrip > 1 ? 20 : 5),
     isAntibiotic: input.isAntibiotic ?? false,
     isPrescriptionOnly: input.isPrescriptionOnly ?? false,
-    isControlled: false,
+    isControlled: input.isControlled ?? false,
     storageType: "normal",
     aliases: input.aliases,
     barcode: null,

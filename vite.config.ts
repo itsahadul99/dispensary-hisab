@@ -2,6 +2,11 @@ import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { deflateSync } from 'node:zlib';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
+
+const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8')) as { version: string };
 
 /**
  * PWA install icons are generated at build time (teal tile + white medical
@@ -100,8 +105,53 @@ function pwaIconsPlugin(): Plugin {
   };
 }
 
+/**
+ * Offline precache: lists every built file so the service worker can
+ * cache all code-split screens on install (a screen first opened while the
+ * shop is offline must still load), and stamps sw.js with a per-build id so
+ * every deploy is detected as an update.
+ */
+function pwaPrecachePlugin(): Plugin {
+  let outDir = 'dist';
+  let buildId = '';
+  return {
+    name: 'dispensary-pwa-precache',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    generateBundle(_options, bundle) {
+      // .woff fallbacks are never used by modern WebViews; skip the extra bytes.
+      const files = Object.keys(bundle)
+        .filter((name) => !name.endsWith('.woff'))
+        .map((name) => '/' + name);
+      files.push('/icons/icon.svg', '/manifest.webmanifest');
+      const unique = [...new Set(files)].sort();
+      buildId = createHash('sha256').update(unique.join('|')).digest('hex').slice(0, 10);
+      for (const [name, item] of Object.entries(bundle)) {
+        if (name.endsWith('.js') && item.type === 'chunk') {
+          buildId = createHash('sha256').update(buildId + item.code.length).digest('hex').slice(0, 10);
+        }
+      }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'precache-manifest.json',
+        source: JSON.stringify({ buildId, files: unique }),
+      });
+    },
+    closeBundle() {
+      const source = readFileSync(resolve(__dirname, 'public/sw.js'), 'utf-8');
+      writeFileSync(resolve(outDir, 'sw.js'), source.replaceAll('__BUILD_ID__', buildId));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), pwaIconsPlugin()],
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+  },
+  plugins: [react(), tailwindcss(), pwaIconsPlugin(), pwaPrecachePlugin()],
   test: {
     environment: 'node',
     globals: true,
