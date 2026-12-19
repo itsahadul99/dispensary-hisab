@@ -14,6 +14,7 @@ import {
   modalPanelCls,
 } from "../ui/classes";
 import { useEscape } from "../ui/useEscape";
+import { ModalPortal } from "../ui/ModalPortal";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold";
@@ -65,6 +66,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   }
 
   return (
+    <ModalPortal>
     <div className={modalBackdropCls}>
       <section
         role="dialog"
@@ -134,6 +136,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
         </div>
       </section>
     </div>
+    </ModalPortal>
   );
 }
 
@@ -174,6 +177,7 @@ export function OpeningCashPrompt({
   }
 
   return (
+    <ModalPortal>
     <div className={modalBackdropCls}>
       <section
         role="dialog"
@@ -226,5 +230,6 @@ export function OpeningCashPrompt({
         </div>
       </section>
     </div>
+    </ModalPortal>
   );
 }

@@ -1,5 +1,6 @@
 import { Collapsible } from "../../ui/Collapsible";
 import { confirmDialog } from "../../ui/dialogs";
+import { ModalPortal } from "../../ui/ModalPortal";
 import { confirmCashGate } from "../../ui/cashGate";
 import { useEscape } from "../../ui/useEscape";
 import { supplierTotals } from "../../domain/purchasePlan";
@@ -505,10 +506,12 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
         ))}
       </section>
       {memoFull && (
+        <ModalPortal>
         <button type="button" onClick={() => setMemoFull(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" aria-label="ছবি বন্ধ করুন">
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4" aria-label="ছবি বন্ধ করুন">
           <img src={memoFull} alt="মেমোর ছবি বড়" className="max-h-full max-w-full rounded-xl" />
         </button>
+        </ModalPortal>
       )}
     </div>
   );

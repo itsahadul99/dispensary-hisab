@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { getHideSensitive, isPinEnabled } from "../platform/pinStore";
 import { LockScreen } from "./LockGate";
 import { useEscape } from "../ui/useEscape";
+import { ModalPortal } from "../ui/ModalPortal";
 
 /**
  * Hides profit / supplier due behind the PIN when the owner turned that on
@@ -37,7 +38,8 @@ export function SensitiveValue({
         {mask}
       </span>
       {asking ? (
-        <div className="fixed inset-0 z-50 overflow-auto bg-paper">
+        <ModalPortal>
+        <div className="fixed inset-0 z-[70] touch-pan-y overflow-auto overscroll-contain bg-paper [-webkit-overflow-scrolling:touch]">
           <LockScreen
             onUnlock={() => {
               setAsking(false);
@@ -52,6 +54,7 @@ export function SensitiveValue({
             বাতিল
           </button>
         </div>
+        </ModalPortal>
       ) : null}
     </>
   );

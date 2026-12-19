@@ -1,5 +1,6 @@
 import { confirmDialog } from "../ui/dialogs";
 import { useEscape } from "../ui/useEscape";
+import { ModalPortal } from "../ui/ModalPortal";
 import { useMemo, useState } from "react";
 import type { StockRow } from "../db/repositories";
 import { editProductAndBatch, editProductOnly } from "../db/stockService";
@@ -194,7 +195,8 @@ export function MedicineEditPanel({
   }
 
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 sm:p-4">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[70] touch-pan-y overflow-y-auto overscroll-contain bg-black/40 [-webkit-overflow-scrolling:touch] sm:p-4">
     <section className="mx-auto min-h-full max-w-3xl space-y-4 bg-card p-4 pb-28 sm:min-h-0 sm:rounded-2xl sm:border-2 sm:border-accent sm:pb-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -504,7 +506,7 @@ export function MedicineEditPanel({
         </p>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-accent bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:border-0 sm:p-0">
+      <div className="fixed inset-x-0 bottom-0 z-[71] border-t-2 border-accent bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:border-0 sm:p-0">
         <div className="mx-auto flex max-w-3xl gap-3">
           <button
             type="button"
@@ -525,5 +527,6 @@ export function MedicineEditPanel({
       </div>
     </section>
     </div>
+    </ModalPortal>
   );
 }

@@ -11,6 +11,7 @@ import {
 import { confirmDialog } from "../ui/dialogs";
 import { useEscape } from "../ui/useEscape";
 import { toast } from "../ui/toast";
+import { ModalPortal } from "../ui/ModalPortal";
 import {
   modalBackdropCls,
   modalBodyCls,
@@ -110,6 +111,7 @@ export function ShopSwitcher({
       </button>
 
       {creating ? (
+        <ModalPortal>
         <div className={modalBackdropCls} onClick={() => setCreating(false)}>
           <section
             role="dialog"
@@ -175,6 +177,7 @@ export function ShopSwitcher({
             </div>
           </section>
         </div>
+        </ModalPortal>
       ) : null}
     </div>
   );

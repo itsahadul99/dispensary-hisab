@@ -1,6 +1,7 @@
 import { toast } from "../../ui/toast";
 import { useEscape } from "../../ui/useEscape";
 import { confirmDialog } from "../../ui/dialogs";
+import { ModalPortal } from "../../ui/ModalPortal";
 import { productExpiredBadge, summarizeProductStock } from "../../domain/expiry";
 import { confirmCashGate } from "../../ui/cashGate";
 import { calculatePiecePricePaisa } from "../../domain/money";
@@ -1178,8 +1179,9 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
         </div>
       ) : null}
       {showReceipt && data?.last ? (
+        <ModalPortal>
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center"
+          className="fixed inset-0 z-[70] flex touch-none items-end justify-center overflow-hidden overscroll-contain bg-black/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center"
           onClick={() => setShowReceipt(false)}
         >
           <div
@@ -1187,7 +1189,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
             aria-modal="true"
             aria-label="রসিদ"
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-card p-5"
+            className="flex max-h-[calc(100dvh-1.5rem)] min-h-0 w-full max-w-md touch-pan-y flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-5 [-webkit-overflow-scrolling:touch]"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xl font-bold">রসিদ</h3>
@@ -1242,6 +1244,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
             </button>
           </div>
         </div>
+        </ModalPortal>
       ) : null}
       {data?.last ? (
         <ReceiptPrint sale={data.last.sale} items={data.last.items} />
