@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import { activeDbName } from "../platform/shopRegistry";
 import type { Batch, CashLedgerEvent, Product } from "../domain/types";
 import type { SyncEventRecord } from "../sync/eventLedger";
 
@@ -255,7 +256,13 @@ export class DispensaryDb extends Dexie {
   }
 }
 
-export const db = new DispensaryDb();
+/**
+ * The open shop's database. Each shop has its own database (see
+ * platform/shopRegistry); switching shops reloads the app so this
+ * singleton always points at the active shop. The first shop keeps the
+ * original "dispensary-hisab" name, so existing data is untouched.
+ */
+export const db = new DispensaryDb(activeDbName());
 
 /** Fired when another tab upgraded the database layout; this tab must reload. */
 export const DB_OUTDATED_EVENT = "hisab:db-outdated";

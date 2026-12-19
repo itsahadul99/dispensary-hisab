@@ -11,6 +11,8 @@ import {
   Users,
 } from "lucide-react";
 import { AppNotices } from "../components/AppNotices";
+import { ShopSwitcher } from "../components/ShopSwitcher";
+import { syncActiveShopNames } from "../platform/shopRegistry";
 import { getMetaValue } from "../db/eventService";
 import { useLiveData } from "../db/useLiveData";
 import { OfflineSyncBadge } from "../components/StatusBadge";
@@ -57,8 +59,13 @@ export function AppShell({
 }: AppShellProps) {
   const { data: names } = useLiveData(async () => ({
     shop: ((await getMetaValue("shopName")) ?? "").trim(),
+    owner: ((await getMetaValue("ownerName")) ?? "").trim(),
     device: ((await getMetaValue("deviceName")) ?? "").trim(),
   }));
+  // Keep the shop-switcher label in step with Settings/onboarding names.
+  useEffect(() => {
+    if (names?.shop) syncActiveShopNames(names.shop, names.owner);
+  }, [names]);
   const shopName = names?.shop ?? "";
   const appTitle = shopName || "ডিসপেনসারি হিসাব";
 
@@ -149,6 +156,7 @@ export function AppShell({
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ShopSwitcher onNeedPin={() => onNavigate("settings")} />
             {/* data-no-i18n: language names always stay in their own language */}
             <select
               data-no-i18n

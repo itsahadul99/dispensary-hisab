@@ -3,6 +3,7 @@ import { ToastHost } from "../ui/toast";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ensureEventBackfill } from "../db/eventService";
 import { ensureSeedData } from "../db/seed";
+import { deletePendingShopDatabases } from "../db/shopService";
 import type { AppScreen } from "../domain/types";
 import { HomeView } from "../features/home/HomeView";
 import { LockGate } from "../components/LockGate";
@@ -56,6 +57,7 @@ export function App() {
     // shown as a recovery screen, never as a blank app.
     void (async () => {
       try {
+        await deletePendingShopDatabases();
         await ensureSeedData();
         await ensureEventBackfill();
       } catch (error) {

@@ -15,6 +15,7 @@ const FAILS = "hisab.pin.fails";
 const UNTIL = "hisab.pin.until";
 const HIDE = "hisab.pin.hideSensitive";
 const AUTOLOCK = "hisab.pin.autolockMinutes";
+const MANUAL_LOCK = "hisab.pin.manualLock";
 const ITERATIONS = 100_000;
 
 interface StoredPin {
@@ -61,7 +62,23 @@ export async function setPin(pin: string): Promise<void> {
 export function clearPin(): void {
   localStorage.removeItem(KEY);
   localStorage.removeItem(HIDE);
+  localStorage.removeItem(MANUAL_LOCK);
   resetFailures();
+}
+
+/**
+ * Manual lock ("লক করুন / Logout"). Persisted in localStorage so the lock
+ * survives a reload — unlike the session unlock, which only skips the
+ * PIN on refresh. Cleared on successful unlock.
+ */
+export function setManualLock(): void {
+  localStorage.setItem(MANUAL_LOCK, "1");
+}
+export function clearManualLock(): void {
+  localStorage.removeItem(MANUAL_LOCK);
+}
+export function isManuallyLocked(): boolean {
+  return localStorage.getItem(MANUAL_LOCK) === "1";
 }
 
 export type PinCheck =

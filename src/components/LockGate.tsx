@@ -3,11 +3,14 @@ import { Lock } from "lucide-react";
 import { getMetaValue } from "../db/eventService";
 import { MAX_FREE_ATTEMPTS, shouldAutoLock } from "../domain/pinLock";
 import {
+  clearManualLock,
   failedAttempts,
   getAutoLockMinutes,
+  isManuallyLocked,
   isPinEnabled,
   lockoutRemainingSeconds,
   recoverWithShopName,
+  setManualLock,
   verifyPin,
 } from "../platform/pinStore";
 import { PinPad } from "./PinPad";
@@ -30,7 +33,11 @@ function openChannel(): BroadcastChannel | null {
 }
 
 function lockedAtStart(): boolean {
-  return isPinEnabled() && sessionStorage.getItem(SESSION_KEY) !== "1";
+  if (!isPinEnabled()) return false;
+  // A manual "লক করুন / Logout" survives reload; the session unlock only
+  // skips the PIN on a plain refresh.
+  if (isManuallyLocked()) return true;
+  return sessionStorage.getItem(SESSION_KEY) !== "1";
 }
 
 /** Shows the PIN screen on a fresh open and after the app sat in the background. */
@@ -81,7 +88,10 @@ export function LockGate({ children }: { children: ReactNode }) {
       }
     };
     const onManualLock = () => {
-      if (isPinEnabled()) lock();
+      if (isPinEnabled()) {
+        setManualLock();
+        lock();
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("hisab:lock", onManualLock);
@@ -95,6 +105,7 @@ export function LockGate({ children }: { children: ReactNode }) {
     return (
       <LockScreen
         onUnlock={() => {
+          clearManualLock();
           sessionStorage.setItem(SESSION_KEY, "1");
           const channel = openChannel();
           channel?.postMessage("unlocked");

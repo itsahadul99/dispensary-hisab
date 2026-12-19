@@ -36,7 +36,6 @@ export const PART2: Dictionary = {
   "এখন কত দিলাম (টাকা)": "Paid now (taka)",
   "এখন স্টক ": "Stock now ",
   "এখনই ব্যাকআপ নিন": "Back up now",
-  "এখনই লক করুন": "Lock now",
   "এখনো কেনা নাই": "No purchases yet",
   "এখনো কোনো ব্যাকআপ নেওয়া হয়নি। ফোন হারালে বা নষ্ট হলে সব হিসাব চলে যাবে।": "No backup taken yet. If the phone is lost or broken, all accounts will be gone.",
   "এখনো নেওয়া হয়নি": "Not taken yet",

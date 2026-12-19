@@ -2,6 +2,11 @@ import { useState } from "react";
 import { addManualCashEntry } from "../db/cashService";
 import { setMetaWithEvent } from "../db/eventService";
 import { parseTaka } from "../domain/money";
+import {
+  activeShop,
+  loadRegistry,
+  syncActiveShopNames,
+} from "../platform/shopRegistry";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold";
@@ -13,8 +18,13 @@ const labelCls = "block text-base font-bold text-ink2";
  * never nags twice. Demo data stays until the owner deletes it.
  */
 export function OnboardingWizard({ onDone }: { onDone: () => void }) {
-  const [shopName, setShopName] = useState("");
-  const [ownerName, setOwnerName] = useState("");
+  // A shop created from "নতুন দোকান" already gave its name — prefill it.
+  const [shopName, setShopName] = useState(
+    () => activeShop(loadRegistry()).name,
+  );
+  const [ownerName, setOwnerName] = useState(
+    () => activeShop(loadRegistry()).ownerName,
+  );
   const [openingCash, setOpeningCash] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -38,6 +48,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           });
         }
       }
+      if (save) syncActiveShopNames(shopName.trim(), ownerName.trim());
       await setMetaWithEvent("onboardingDone", "1");
     } finally {
       setSaving(false);

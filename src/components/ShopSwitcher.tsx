@@ -1,0 +1,157 @@
+import { useState } from "react";
+import { Lock, Plus, Store } from "lucide-react";
+import { confirmLeave } from "../app/dirtyGuard";
+import { isPinEnabled } from "../platform/pinStore";
+import {
+  activeShop,
+  addShop,
+  loadRegistry,
+  switchShop,
+} from "../platform/shopRegistry";
+import { confirmDialog } from "../ui/dialogs";
+import { toast } from "../ui/toast";
+
+const inputCls =
+  "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold";
+
+/**
+ * Header shop switcher + lock/logout.
+ * Switching or creating a shop reloads the app: each shop has its own
+ * database, and the reload rebinds the app to that shop cleanly.
+ */
+export function ShopSwitcher({
+  onNeedPin,
+}: {
+  /** Called when lock is tapped but no PIN is set yet. */
+  onNeedPin: () => void;
+}) {
+  const [registry] = useState(loadRegistry);
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const current = activeShop(registry);
+
+  async function onSwitch(shopId: string) {
+    if (shopId === current.id) return;
+    if (!(await confirmLeave())) return;
+    if (switchShop(shopId)) window.location.reload();
+  }
+
+  async function createShop() {
+    if (!name.trim()) {
+      toast("নতুন দোকানের নাম দিন", "error");
+      return;
+    }
+    if (!(await confirmLeave())) return;
+    addShop({ name, ownerName });
+    window.location.reload();
+  }
+
+  async function lockNow() {
+    if (!isPinEnabled()) {
+      const ok = await confirmDialog({
+        title: "আগে পিন সেট করুন",
+        message:
+          "লক করতে হলে আগে ৪ সংখ্যার পিন দিতে হবে, না হলে অ্যাপ আবার খুললেই সব দেখা যাবে। সেটিংসে গিয়ে পিন সেট করুন।",
+        confirmLabel: "সেটিংসে যাই",
+      });
+      if (ok) onNeedPin();
+      return;
+    }
+    if (!(await confirmLeave())) return;
+    window.dispatchEvent(new Event("hisab:lock"));
+  }
+
+  return (
+    <div className="flex items-center gap-1.5 sm:gap-2">
+      <label className="flex items-center gap-1">
+        <Store className="hidden h-5 w-5 text-ink2 sm:block" aria-hidden="true" />
+        <select
+          aria-label="দোকান বেছে নিন"
+          value={current.id}
+          onChange={(e) => void onSwitch(e.target.value)}
+          className="min-h-12 max-w-[9.5rem] rounded-xl border border-line bg-card px-2 text-base font-bold text-ink sm:max-w-[13rem]"
+        >
+          {registry.shops.map((shop) => (
+            <option key={shop.id} value={shop.id}>
+              {shop.name || "নতুন দোকান"}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        aria-label="নতুন দোকান খুলুন"
+        title="নতুন দোকান খুলুন"
+        onClick={() => setCreating(true)}
+        className="flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-line bg-card text-ink"
+      >
+        <Plus className="h-6 w-6" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-label="লক করুন"
+        title="লক করুন / Logout"
+        onClick={() => void lockNow()}
+        className="flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-line bg-card text-ink"
+      >
+        <Lock className="h-6 w-6" aria-hidden="true" />
+      </button>
+
+      {creating ? (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-3 sm:items-center">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="নতুন দোকান"
+            className="w-full max-w-xl space-y-4 rounded-2xl border border-line bg-card p-5"
+          >
+            <div>
+              <h2 className="text-2xl font-bold text-ink">নতুন দোকান খুলুন</h2>
+              <p className="mt-1 text-base text-ink2">
+                নতুন দোকানের হিসাব একদম আলাদা থাকবে — আগের দোকানের ওষুধ,
+                বিক্রি, বাকি কিছুই মিশবে না। উপরের তালিকা থেকে যেকোনো সময়
+                দোকান বদলাতে পারবেন।
+              </p>
+            </div>
+            <label className="block text-base font-bold text-ink2">
+              দোকানের নাম
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="যেমন: করিম ফার্মেসি"
+                className={inputCls}
+                autoFocus
+              />
+            </label>
+            <label className="block text-base font-bold text-ink2">
+              মালিকের নাম (ঐচ্ছিক)
+              <input
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="আপনার নাম"
+                className={inputCls}
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void createShop()}
+                className="min-h-14 flex-1 rounded-xl bg-accent px-6 text-lg font-bold text-white"
+              >
+                দোকান খুলুন
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreating(false)}
+                className="min-h-14 rounded-xl border-2 border-line bg-card px-6 text-lg font-bold text-ink"
+              >
+                বাতিল
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+    </div>
+  );
+}
