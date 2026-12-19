@@ -15,6 +15,7 @@ import {
   shouldAutoLock,
 } from "../domain/pinLock";
 import { defaultRefundPaisa, planCustomerReturn } from "../domain/saleReturn";
+import { deviceCodeOf, formatReceiptNo } from "../features/sale/ReceiptPrint";
 import { planSale } from "../domain/saleCart";
 import type { Batch, Product } from "../domain/types";
 import { mergeTables } from "../sync/eventLedger";
@@ -347,5 +348,14 @@ describe("receipt numbers", () => {
     expect(edited.sale.receiptNo).toBe(2);
     const c = await completeSale(one("s-c"), database);
     expect(c.sale.receiptNo).toBe(3);
+  });
+});
+
+describe("receipt number format", () => {
+  it("shows date + running number, a device code only for multi-device shops", () => {
+    expect(formatReceiptNo("2026-12-19", 7, "sale-abcdef")).toBe("261219-007");
+    expect(formatReceiptNo("2026-12-19", 7, "sale-abcdef", "CD")).toBe("CD-261219-007");
+    expect(formatReceiptNo("2026-12-19", undefined, "sale-abcdef")).toBe("abcdef");
+    expect(deviceCodeOf("device-ab12cd")).toBe("CD");
   });
 });

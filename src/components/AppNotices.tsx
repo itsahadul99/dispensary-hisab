@@ -2,6 +2,7 @@ import { confirmDialog } from "../ui/dialogs";
 import { useEffect, useState } from "react";
 import { CalendarClock, RefreshCw } from "lucide-react";
 import { checkClock, nextHeartbeat } from "../domain/clockGuard";
+import { DB_OUTDATED_EVENT } from "../db/database";
 
 const HEARTBEAT_KEY = "hisab.lastSeenAt";
 export const UPDATE_READY_EVENT = "hisab:update-ready";
@@ -16,6 +17,13 @@ export function setWaitingWorker(worker: ServiceWorker | null): void {
 export function AppNotices({ hasUnsavedWork }: { hasUnsavedWork: () => boolean }) {
   const [clockMessage, setClockMessage] = useState("");
   const [updateReady, setUpdateReady] = useState(waitingWorker !== null);
+  const [dbOutdated, setDbOutdated] = useState(false);
+
+  useEffect(() => {
+    const onOutdated = () => setDbOutdated(true);
+    window.addEventListener(DB_OUTDATED_EVENT, onOutdated);
+    return () => window.removeEventListener(DB_OUTDATED_EVENT, onOutdated);
+  }, []);
 
   useEffect(() => {
     const tick = () => {
@@ -65,7 +73,7 @@ export function AppNotices({ hasUnsavedWork }: { hasUnsavedWork: () => boolean }
     }
   }
 
-  if (!clockMessage && !updateReady) return null;
+  if (!clockMessage && !updateReady && !dbOutdated) return null;
   return (
     <div className="space-y-2">
       {clockMessage ? (
@@ -83,6 +91,23 @@ export function AppNotices({ hasUnsavedWork }: { hasUnsavedWork: () => boolean }
             className="min-h-12 rounded-xl border border-line bg-card px-4 font-bold text-ink"
           >
             সময় ঠিক আছে
+          </button>
+        </div>
+      ) : null}
+      {dbOutdated ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dangerink bg-dangerbg px-4 py-3"
+        >
+          <p className="text-lg font-semibold text-dangerink">
+            অ্যাপ অন্য ট্যাবে আপডেট হয়েছে। এই ট্যাবটি রিলোড করুন — তার আগে কিছু সেভ হবে না।
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="min-h-12 rounded-xl bg-dangerink px-5 font-bold text-white"
+          >
+            রিলোড করুন
           </button>
         </div>
       ) : null}
