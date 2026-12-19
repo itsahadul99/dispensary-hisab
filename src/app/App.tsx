@@ -1,3 +1,5 @@
+import { DialogHost } from "../ui/dialogs";
+import { ToastHost } from "../ui/toast";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ensureEventBackfill } from "../db/eventService";
 import { ensureSeedData } from "../db/seed";
@@ -79,8 +81,11 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  const navigate = useCallback((screen: AppScreen, nextDetail?: string) => {
-    if (screen !== parseHashToScreen(window.location.hash) && !confirmLeave()) {
+  const navigate = useCallback(async (screen: AppScreen, nextDetail?: string) => {
+    if (
+      screen !== parseHashToScreen(window.location.hash) &&
+      !(await confirmLeave())
+    ) {
       return;
     }
     const hash = screenToHash(screen, nextDetail);
@@ -146,6 +151,7 @@ export function App() {
 
   return (
     <LockGate>
+    <>
     <AppShell activeScreen={activeScreen} onNavigate={navigate}>
       <Suspense
         fallback={
@@ -166,6 +172,9 @@ export function App() {
       {activeScreen === "settings" && <SettingsShellView onBack={goHome} onNavigate={navigate} />}
       </Suspense>
     </AppShell>
+    <DialogHost />
+    <ToastHost />
+    </>
     </LockGate>
   );
 }

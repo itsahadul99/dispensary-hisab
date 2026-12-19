@@ -128,7 +128,7 @@ export function AppShell({
     <div className="min-h-dvh bg-paper text-ink">
       {/* Top App Bar */}
       <header className="sticky top-0 z-30 border-b border-line bg-card">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           <button
             type="button"
             onClick={() => onNavigate("home")}
@@ -148,24 +148,25 @@ export function AppShell({
             </div>
           </button>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* data-no-i18n: language names always stay in their own language */}
             <select
               data-no-i18n
               aria-label="Language / ভাষা"
               value={getLang()}
-              onChange={(e) => {
-                const next = e.target.value as Lang;
+              onChange={async (e) => {
+                const select = e.target;
+                const next = select.value as Lang;
                 if (next === getLang()) return;
                 // The page reloads to switch language; never drop an open bill.
-                if (!confirmLeave()) {
-                  e.target.value = getLang();
+                if (!(await confirmLeave())) {
+                  select.value = getLang();
                   return;
                 }
                 saveLang(next);
                 window.location.reload();
               }}
-              className="min-h-12 rounded-xl border border-line bg-card px-3 text-base font-bold text-ink"
+              className="min-h-12 w-[5.6rem] rounded-xl border border-line bg-card px-2 text-base font-bold text-ink"
             >
               <option value="bn">বাংলা</option>
               <option value="en">English</option>

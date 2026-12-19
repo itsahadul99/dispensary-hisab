@@ -92,6 +92,19 @@ export async function completeSale(
         return { sale: dup, items, alreadyExisted: true };
       }
 
+      // Receipt number: 1, 2, 3… per business day. An edited sale keeps the
+      // number of the bill it replaces, so the customer's slip stays valid.
+      const replaced = input.replaceSaleId
+        ? await database.sales.get(input.replaceSaleId)
+        : undefined;
+      const todays = await database.sales
+        .where("businessDate")
+        .equals(businessDate)
+        .toArray();
+      const receiptNo =
+        replaced?.receiptNo ??
+        todays.reduce((max, s) => Math.max(max, s.receiptNo ?? 0), 0) + 1;
+
       if (input.replaceSaleId) {
         await reverseSaleInTransaction(
           input.replaceSaleId,
@@ -122,6 +135,7 @@ export async function completeSale(
         bakiName: input.bakiName?.trim() || null,
         prescriptionReference: input.prescriptionReference?.trim() || null,
         status: "completed",
+        receiptNo,
         stockMismatch: plan.stockMismatch,
         deviceId,
         createdAt: nowIso,

@@ -1,6 +1,5 @@
 import type { Dictionary } from "../translator";
 export const PART1: Dictionary = {
-  "\n\nঠিক আছে, সেভ করব?": "\n\nIs this OK? Save?",
   " — আগে বিক্রি করুন।": " — sell it first.",
   " — কারণ নির্বাচন করুন": " — select a reason",
   " — কোয়ারেন্টিনে পাঠিয়ে ফেরত/নষ্ট রেকর্ড করুন।": " — send to quarantine, then record return/damage.",
@@ -85,7 +84,6 @@ export const PART1: Dictionary = {
   "{0} (জায়গার {1}% ব্যবহার হয়েছে)": "{0} ({1}% of space used)",
   "{0} {1} — আগেই আছে, বাদ": "{0} {1} — already exists, skipped",
   "{0} {1} (কম আছে)": "{0} {1} (low)",
-  "{0} × {1}\nগ্রাহককে ফেরত: {2}\n{3}\n\nনিশ্চিত?": "{0} × {1}\nRefund to customer: {2}\n{3}\n\nSure?",
   "{0} কে {1} দেওয়া হয়েছে ": "{1} paid to {0} ",
   "{0} কে {1} ফেরত হয়েছে, মূল্য {2}": "{1} returned to {0}, value {2}",
   "{0} ঘর দেওয়া হয়েছে": "{0} digits entered",
@@ -157,7 +155,6 @@ export const PART1: Dictionary = {
   "অনেকবার ভুল হয়েছে, একটু অপেক্ষা করুন": "Too many wrong tries, please wait a bit",
   "অন্তত একটি ওষুধ যোগ করুন": "Add at least one medicine",
   "অন্য কারণ": "Other reason",
-  "অন্য ডিভাইসের ডাটা মার্জ করুন": "Merge data from another device",
   "অন্য নামে খুঁজলে (কমা দিয়ে)": "Search by other names (comma separated)",
   "অন্যান্য": "Other",
   "অন্যান্য অপশন": "More options",
@@ -196,7 +193,6 @@ export const PART1: Dictionary = {
   "আজকের হিসাব": "Today's accounts",
   "আজকের হিসাব দেখুন": "View today's accounts",
   "আজকের হিসাব স্ক্রিনে opening cash দিন": "Enter opening cash on the Today's accounts screen",
-  "আপডেটে অ্যাপ নতুন করে খুলবে, চলতি বিল মুছে যাবে। চালিয়ে যাবেন?": "The app will restart for the update and the current bill will be cleared. Continue?",
   "আবার একই পিন দিন": "Enter the same PIN again",
   "আবার চেষ্টা করুন": "Try again"
 };

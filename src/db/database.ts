@@ -41,6 +41,8 @@ export interface SaleRecord {
   bakiName: string | null;
   prescriptionReference: string | null;
   status: "completed" | "cancelled" | "held";
+  /** Running number for the day on this device (1, 2, 3…). Older sales lack it. */
+  receiptNo?: number;
   stockMismatch: boolean;
   deviceId: string;
   createdAt: string;

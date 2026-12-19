@@ -1,5 +1,5 @@
 import { dateLocale } from "../../i18n";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScreenHeader } from "../../components/StatusBadge";
 import {
   BatchStockCard,
@@ -62,10 +62,14 @@ export function ReportsShellView({ onBack, initialDetail }: {
   onBack: () => void;
   initialDetail?: string | null;
 }) {
+  const detailRef = useRef<HTMLElement>(null);
   const [detail, setDetail] = useState<ReportDetail | null>(
     initialDetail && (DETAIL_KEYS as string[]).includes(initialDetail)
       ? (initialDetail as ReportDetail) : null,
   );
+  useEffect(() => {
+    if (detail) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [detail]);
   const { data } = useLiveData(async () => {
     const [entries, rows, cash, todaySales, recentSales, purchases, balances,
       antibiotic, controlled, returns] =
@@ -124,23 +128,23 @@ export function ReportsShellView({ onBack, initialDetail }: {
         <p className="rounded-2xl bg-card p-6 text-center font-bold">লোড হচ্ছে…</p>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {cards.map((card) => (
               <button key={card.key} type="button"
                 onClick={() => setDetail(detail === card.key ? null : card.key)}
-                className={`rounded-2xl border-2 p-4 text-left ${detail === card.key ? "border-accent bg-accentsoft" : "border-line bg-card"}`}>
-                <p className="text-base font-semibold text-ink2">{card.title}</p>
+                className={`flex min-h-32 flex-col rounded-2xl border-2 p-3 text-left sm:p-4 ${detail === card.key ? "border-accent bg-accentsoft" : "border-line bg-card"}`}>
+                <p className="text-base font-semibold leading-snug text-ink2">{card.title}</p>
                 <p className="mt-1 text-xl font-bold tabular-nums">{card.value}</p>
                 <p className="text-base font-semibold text-ink3 tabular-nums">{card.sub}</p>
-                <p className="mt-1 text-base font-bold text-accentdark">
-                  {detail === card.key ? "বিস্তারিত বন্ধ করুন" : "বিস্তারিত দেখুন"}
+                <p className="mt-auto pt-1 text-base font-bold text-accentdark">
+                  {detail === card.key ? "বন্ধ করুন ▲" : "দেখুন ▼"}
                 </p>
               </button>
             ))}
           </div>
 
           {detail ? (
-            <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
+            <section ref={detailRef} className="scroll-mt-20 space-y-3 rounded-2xl border border-line bg-card p-4">
               <h3 className="text-lg font-bold">{detailTitle} — বিস্তারিত</h3>
               {detail === "within30" ? <BatchDetailList entries={data.buckets.within30} onEdit={editor.open} /> : null}
               {detail === "within60" ? <BatchDetailList entries={data.buckets.within60} onEdit={editor.open} /> : null}

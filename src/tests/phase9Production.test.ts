@@ -328,3 +328,24 @@ describe("merge covers every append-only table", () => {
     }
   });
 });
+
+describe("receipt numbers", () => {
+  const one = (id: string, extra = {}) => ({
+    saleId: id,
+    lines: [{ productId: "p1", quantity: 1, unit: "piece" as const }],
+    customerGavePaisa: 1200,
+    asOfDate: NOW,
+    ...extra,
+  });
+  it("runs 1, 2, 3 within the day and an edited sale keeps its number", async () => {
+    const database = freshDb();
+    await seed(database);
+    const a = await completeSale(one("s-a"), database);
+    const b = await completeSale(one("s-b"), database);
+    expect([a.sale.receiptNo, b.sale.receiptNo]).toEqual([1, 2]);
+    const edited = await completeSale(one("s-b2", { replaceSaleId: "s-b" }), database);
+    expect(edited.sale.receiptNo).toBe(2);
+    const c = await completeSale(one("s-c"), database);
+    expect(c.sale.receiptNo).toBe(3);
+  });
+});

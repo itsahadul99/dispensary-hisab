@@ -1,4 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Collapsible } from "../../ui/Collapsible";
+import { confirmDialog } from "../../ui/dialogs";
+import { toast } from "../../ui/toast";
 import { BackupNudge } from "../../components/BackupNudge";
 import { ScreenHeader } from "../../components/StatusBadge";
 import {
@@ -47,7 +50,6 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
   }, []);
   const view = data?.view;
   const voidedIds = data?.voidedIds ?? new Set<string>();
-  const [voidConfirmId, setVoidConfirmId] = useState<string | null>(null);
   const [entryKind, setEntryKind] = useState<EntryMode>("shop_expense");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -60,6 +62,13 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
   const [typedCounted, setTypedCounted] = useState("");
   const [reason, setReason] = useState<CashDifferenceReason | "">("");
   const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (message) toast(message, message.includes("সেভ হয়নি") ? "error" : "success");
+  }, [message]);
+  useEffect(() => {
+    if (error) toast(error, "error");
+  }, [error]);
   const closeIdRef = useRef<string>(newId("dayclose"));
 
   const summary = view?.summary;
@@ -176,16 +185,6 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
         onBack={onBack}
       />
       <BackupNudge />
-      {error ? (
-        <p className="rounded-xl bg-dangerbg p-3 font-bold text-dangerink">
-          {error}
-        </p>
-      ) : null}
-      {message ? (
-        <p className="rounded-xl bg-accentsoft p-3 font-bold text-accentdark">
-          {message}
-        </p>
-      ) : null}
       {!view ? (
         <p className="rounded-2xl bg-card p-6 text-center font-bold">
           লোড হচ্ছে…
@@ -194,13 +193,28 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
 
       {view && summary ? (
         <>
+          <section className="rounded-2xl border-2 border-accent bg-accentsoft p-4">
+            <p className="text-lg font-semibold text-accentdark">
+              ড্রয়ারে এখন থাকার কথা
+            </p>
+            <p className="text-5xl font-bold text-accentdark tabular-nums">
+              {formatTaka(summary.expectedCashPaisa)}
+            </p>
+            <p className="mt-1 text-base text-ink2">
+              {view.dayClose
+                ? "আজকের দিন শেষ হয়েছে ✓"
+                : "দিন শেষে নিচে নোট গুনে মিলিয়ে নিন"}
+            </p>
+          </section>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <section className="space-y-2 rounded-2xl border border-line bg-card p-4 lg:col-span-5">
               <h3 className="text-base font-bold text-ink">
                 ক্যাশ ড্রয়ার সারাংশ ({view.businessDate})
               </h3>
               <div className="space-y-1.5 text-base">
-                {summaryRows.map((row) => (
+                {summaryRows
+                  .filter((row) => row.value !== 0 || row.label === "শুরুর ক্যাশ")
+                  .map((row) => (
                   <div key={row.label} className="flex justify-between">
                     <span className="text-ink2">{row.label}</span>
                     <span
@@ -210,6 +224,9 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
                     </span>
                   </div>
                 ))}
+                {summaryRows.every((r) => r.value === 0) ? (
+                  <p className="text-base text-ink2">আজ এখনো কোনো লেনদেন নাই।</p>
+                ) : null}
                 <div className="flex justify-between border-t border-line pt-2 text-base font-bold">
                   <span>ড্রয়ারে থাকার কথা</span>
                   <span className="text-accentdark tabular-nums">
@@ -438,8 +455,10 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
             </section>
           </div>
 
-          <section className="rounded-2xl border border-line bg-card p-4">
-            <h3 className="text-base font-bold text-ink">আজকের ক্যাশ লেজার</h3>
+          <Collapsible
+            title="আজকের ক্যাশ লেজার"
+            summary={`${view.events.length}টি এন্ট্রি`}
+          >
             <p className="text-base font-semibold text-ink2">
               হাতে লেখা খরচ/মালিকের টাকা ভুল হলে বাতিল করা যায়। বিক্রি ও
               সরবরাহকারী পরিশোধ নিজের স্ক্রিন থেকে ঠিক হয়।
@@ -471,27 +490,22 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
                       </span>
                       {event.referenceType === "manual_cash" &&
                       !voidedIds.has(event.id) ? (
-                        voidConfirmId === event.id ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void voidManualCashEntry(event.id)
-                                .then(() => setVoidConfirmId(null))
-                                .catch(() => setVoidConfirmId(null));
-                            }}
-                            className="min-h-12 rounded-xl bg-dangerink px-3 font-bold text-white"
-                          >
-                            নিশ্চিত বাতিল করুন
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setVoidConfirmId(event.id)}
-                            className="min-h-12 rounded-xl border border-line bg-card px-3 font-bold text-dangerink"
-                          >
-                            ভুল এন্ট্রি বাতিল
-                          </button>
-                        )
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await confirmDialog({
+                              title: "ভুল এন্ট্রি বাতিল করবেন?",
+                              message: `${cashLedgerTypeLabelBangla(event.type)} ${formatTaka(Math.abs(event.amountPaisa))}`,
+                              confirmLabel: "বাতিল করুন",
+                              cancelLabel: "না",
+                              tone: "danger",
+                            });
+                            if (ok) await voidManualCashEntry(event.id).catch(() => {});
+                          }}
+                          className="min-h-12 rounded-xl border border-line bg-card px-3 font-bold text-dangerink"
+                        >
+                          ভুল এন্ট্রি বাতিল
+                        </button>
                       ) : null}
                       {voidedIds.has(event.id) ? (
                         <span className="font-bold text-ink3">বাতিল করা</span>
@@ -501,7 +515,7 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
                 ))}
               </div>
             )}
-          </section>
+          </Collapsible>
         </>
       ) : null}
     </div>

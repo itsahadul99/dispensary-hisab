@@ -1,3 +1,4 @@
+import { confirmDialog } from "../ui/dialogs";
 import { useEffect, useState } from "react";
 import { CalendarClock, RefreshCw } from "lucide-react";
 import { checkClock, nextHeartbeat } from "../domain/clockGuard";
@@ -42,10 +43,14 @@ export function AppNotices({ hasUnsavedWork }: { hasUnsavedWork: () => boolean }
     setClockMessage("");
   }
 
-  function applyUpdate() {
+  async function applyUpdate() {
     if (
       hasUnsavedWork() &&
-      !window.confirm("আপডেটে অ্যাপ নতুন করে খুলবে, চলতি বিল মুছে যাবে। চালিয়ে যাবেন?")
+      !(await confirmDialog({
+        title: "এখন আপডেট করবেন?",
+        message: "আপডেটে অ্যাপ নতুন করে খুলবে, চলতি বিল মুছে যাবে।",
+        confirmLabel: "আপডেট করুন",
+      }))
     )
       return;
     if (waitingWorker) {

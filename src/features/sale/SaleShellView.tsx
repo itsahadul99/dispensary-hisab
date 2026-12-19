@@ -1,3 +1,4 @@
+import { toast } from "../../ui/toast";
 import { tr } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { setDirty } from "../../app/dirtyGuard";
@@ -66,6 +67,14 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [errorText, setErrorText] = useState("");
+
+  // Results appear as a toast, visible wherever the page is scrolled to.
+  useEffect(() => {
+    if (message) toast(message, "success");
+  }, [message]);
+  useEffect(() => {
+    if (errorText) toast(errorText, "error");
+  }, [errorText]);
   const [saleAttemptId, setSaleAttemptId] = useState(() => newId("sale"));
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
   const [heldBillId, setHeldBillId] = useState<string | null>(null);
@@ -179,8 +188,9 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
     }
     return { anti, rx, controlled };
   }, [lines, products]);
-  const gavePaisa = parseTaka(gaveText);
   const totalPaisa = plan?.totalPaisa ?? 0;
+  // Most sales are exact cash: with nothing typed, the customer paid the bill.
+  const gavePaisa = gaveText.trim() === "" ? totalPaisa : parseTaka(gaveText);
   const changePaisa = gavePaisa >= totalPaisa ? gavePaisa - totalPaisa : 0;
   const shortfallPaisa = Math.max(0, totalPaisa - gavePaisa);
   const canDone =
@@ -341,8 +351,19 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
 
   const productById = new Map(products.map((p) => [p.id, p]));
 
+  // On a phone the medicine list is long: when a medicine is added, bring the
+  // cart into view so the shopkeeper sees it landed (no hunting by scrolling).
+  const cartRef = useRef<HTMLElement>(null);
+  const prevLineCount = useRef(0);
+  useEffect(() => {
+    if (lines.length > prevLineCount.current && window.innerWidth < 1024) {
+      cartRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    prevLineCount.current = lines.length;
+  }, [lines.length]);
+
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${lines.length > 0 ? "pb-28 lg:pb-0" : ""}`}>
       <ScreenHeader
         title="বিক্রি"
         subtitle="নগদ বিক্রি • পিস / স্ট্রিপ / বক্স"
@@ -357,16 +378,6 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
       </button>
       {showReturn ? (
         <CustomerReturnPanel onClose={() => setShowReturn(false)} />
-      ) : null}
-      {message ? (
-        <p className="rounded-xl bg-accentsoft p-3 font-bold text-accentdark">
-          {message}
-        </p>
-      ) : null}
-      {errorText ? (
-        <p className="rounded-xl bg-dangerbg p-3 font-bold text-dangerink">
-          {errorText}
-        </p>
       ) : null}
       {editingSaleId ? (
         <p className="rounded-xl bg-warnbg p-3 font-bold text-warnink">
@@ -515,8 +526,13 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <section className="space-y-3 rounded-2xl border border-line bg-card p-4 lg:col-span-7">
-          <h3 className="text-lg font-bold">কার্ট</h3>
+        <section
+          ref={cartRef}
+          className="scroll-mt-20 space-y-3 rounded-2xl border border-line bg-card p-4 lg:col-span-7"
+        >
+          <h3 className="text-lg font-bold">
+            কার্ট{lines.length > 0 ? ` (${lines.length})` : ""}
+          </h3>
           {lines.length === 0 ? (
             <p className="rounded-xl bg-raised p-4 text-center font-semibold text-ink2">
               ওষুধ খুঁজে ট্যাপ করুন, তারপর পরিমাণ বেছে নিন
@@ -602,12 +618,12 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="flex items-center gap-1">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       aria-label="কমান"
-                      className={`${chipCls} border-line bg-card px-3`}
+                      className={`${chipCls} min-w-14 border-line bg-card px-3 text-2xl`}
                       onClick={() =>
                         updateLine(index, { quantity: line.quantity - 1 })
                       }
@@ -624,12 +640,12 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                           quantity: Math.max(1, Number(e.target.value) || 1),
                         })
                       }
-                      className="min-h-14 w-full rounded-xl border-2 border-line px-2 text-center text-xl font-bold tabular-nums"
+                      className="min-h-14 w-full min-w-0 flex-1 rounded-xl border-2 border-line px-2 text-center text-2xl font-bold tabular-nums"
                     />
                     <button
                       type="button"
                       aria-label="বাড়ান"
-                      className={`${chipCls} border-line bg-card px-3`}
+                      className={`${chipCls} min-w-14 border-line bg-card px-3 text-2xl`}
                       onClick={() =>
                         updateLine(index, { quantity: line.quantity + 1 })
                       }
@@ -637,13 +653,14 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                       +
                     </button>
                   </div>
+                  <div className="flex items-center justify-between gap-3">
                   <select
                     value={line.unit}
                     aria-label="একক"
                     onChange={(e) =>
                       updateLine(index, { unit: e.target.value as SaleUnit })
                     }
-                    className="min-h-12 rounded-xl border border-line bg-card px-2 font-bold"
+                    className="min-h-12 min-w-28 rounded-xl border border-line bg-card px-3 font-bold"
                   >
                     {p.piecesPerStrip > 1 ? (
                       <>
@@ -655,7 +672,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                       <option value="base_unit">{p.baseUnit}</option>
                     )}
                   </select>
-                  <p className="flex items-center justify-end font-bold text-accentdark tabular-nums">
+                  <p className="flex items-center justify-end text-2xl font-bold text-accentdark tabular-nums">
                     {plan
                       ? formatTaka(
                           plan.items
@@ -667,6 +684,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                         )
                       : "—"}
                   </p>
+                  </div>
                 </div>
               </div>
             );
@@ -700,12 +718,16 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
           {cartFlags.anti || cartFlags.rx || cartFlags.controlled ? (
             <div
               className={`space-y-2 rounded-xl p-3 ${
-                cartFlags.controlled && !prescriptionRef.trim()
-                  ? "border-2 border-dangerink bg-dangerbg"
-                  : "bg-dangerbg"
+                cartFlags.controlled
+                  ? prescriptionRef.trim()
+                    ? "bg-warnbg"
+                    : "border-2 border-dangerink bg-dangerbg"
+                  : "bg-warnbg"
               }`}
             >
-              <p className="font-bold text-dangerink">
+              <p
+                className={`font-bold ${cartFlags.controlled && !prescriptionRef.trim() ? "text-dangerink" : "text-warnink"}`}
+              >
                 {cartFlags.controlled
                   ? "নিয়ন্ত্রিত ওষুধ — প্রেসক্রিপশন নম্বর বা বিক্রির কারণ লিখতেই হবে। আলাদা রেজিস্টারে এন্ট্রি হবে।"
                   : "অ্যান্টিবায়োটিক / প্রেসক্রিপশন লাগবে — রেজিস্টারে এন্ট্রি হবে"}
@@ -822,7 +844,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
             </label>
             <div>
               <span className="text-base font-bold text-ink2">ছাড়ের ধরন</span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(
                   [
                     ["taka", "টাকা"],
@@ -955,6 +977,35 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
           </div>
         </section>
       </div>
+      {lines.length > 0 ? (
+        <div className="fixed inset-x-0 bottom-[calc(4rem+1px)] z-20 border-t-2 border-accent bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold text-ink2">
+                {shortfallPaisa > 0 ? "আরো লাগবে" : "মোট বিল"}
+              </p>
+              <p className="truncate text-3xl font-bold leading-tight text-ink tabular-nums">
+                {shortfallPaisa > 0
+                  ? formatTaka(shortfallPaisa)
+                  : formatTaka(totalPaisa)}
+              </p>
+              {changePaisa > 0 ? (
+                <p className="text-base font-bold text-accentdark tabular-nums">
+                  ফেরত দেবেন {formatTaka(changePaisa)}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleDone()}
+              disabled={!canDone}
+              className="min-h-16 shrink-0 rounded-2xl bg-accent px-6 text-xl font-bold text-white active:scale-[0.98] disabled:opacity-40"
+            >
+              {saving ? "সেভ হচ্ছে…" : "বিক্রি শেষ"}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {data?.last ? (
         <ReceiptPrint sale={data.last.sale} items={data.last.items} />
       ) : null}

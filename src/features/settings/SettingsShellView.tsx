@@ -1,6 +1,9 @@
+import { confirmDialog } from "../../ui/dialogs";
 import { dateLocale } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
-import { PhaseBanner, ScreenHeader } from "../../components/StatusBadge";
+import { ScreenHeader } from "../../components/StatusBadge";
+import { Collapsible } from "../../ui/Collapsible";
+import { ReceiptSettings } from "./ReceiptSettings";
 import { BackupNudge } from "../../components/BackupNudge";
 import { CatalogImportCard } from "./CatalogImportCard";
 import { SecurityCard } from "./SecurityCard";
@@ -51,7 +54,6 @@ interface BeforeInstallPromptEvent extends Event {
 
 const btnCls =
   "min-h-12 rounded-xl px-5 font-bold transition-colors active:scale-[0.98] disabled:opacity-40";
-const cardCls = "space-y-3 rounded-2xl border border-line bg-card p-4";
 
 export function SettingsShellView({
   onBack,
@@ -131,12 +133,13 @@ export function SettingsShellView({
   }
 
   async function removeDemo() {
-    if (
-      !window.confirm(
-        "Demo ওষুধ ও Demo স্টক মুছে যাবে। আপনার নিজের যোগ করা ডাটা থাকবে।",
-      )
-    )
-      return;
+    const ok = await confirmDialog({
+      title: "Demo ডাটা মুছবেন?",
+      message: "Demo ওষুধ ও Demo স্টক মুছে যাবে। আপনার নিজের যোগ করা ডাটা থাকবে।",
+      confirmLabel: "মুছুন",
+      tone: "danger",
+    });
+    if (!ok) return;
     await deleteDemoData();
     setMessage("Demo ডাটা মুছে গেছে");
   }
@@ -307,10 +310,9 @@ export function SettingsShellView({
         subtitle="ব্যাকআপ, রিস্টোর আর ডেমো ডাটা"
         onBack={onBack}
       />
-      <PhaseBanner
-        title="ডাটা এই ডিভাইসেই থাকে"
-        description="প্রতিটি বিক্রি/কেনা/ক্যাশ এন্ট্রি ইভেন্ট লেজারে জমা হয়। ব্যাকআপ ফাইল অন্য ফোন/ল্যাপটপে মার্জ করলে একই ডাটা দুইবার যোগ হবে না। অনলাইন সিঙ্ক এখন বন্ধ — ফাইল দিয়েই ডিভাইস বদলানো যাবে।"
-      />
+      <p className="rounded-xl bg-accentsoft px-4 py-3 text-lg font-semibold text-accentdark">
+        আপনার হিসাব এই ফোনেই সেভ থাকে। ফোন হারালে ফিরে পেতে নিয়মিত ব্যাকআপ নিন।
+      </p>
       {message ? (
         <p className="rounded-xl bg-accentsoft p-3 font-bold text-accentdark">
           {message}
@@ -324,9 +326,9 @@ export function SettingsShellView({
 
       <BackupNudge />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <section className={cardCls}>
-          <h3 className="text-lg font-bold">ব্যাকআপ নিন</h3>
+      <div className="mx-auto space-y-3">
+        <Collapsible title="ব্যাকআপ ও রিস্টোর" summary="ফোন হারালে সব ফিরে পেতে — নিয়মিত ব্যাকআপ নিন" defaultOpen>
+        <div className="space-y-3">
           <p className="text-base text-ink2">
             ফোন হারিয়ে গেলে বা নতুন ল্যাপটপে গেলে এই ফাইল দিয়ে সব ফিরে পাবেন।
             সাবধান: যার কাছে ব্যাকআপ ফাইল থাকবে, সে দোকানের সব হিসাব দেখতে পারবে।
@@ -381,10 +383,8 @@ export function SettingsShellView({
               সরবরাহকারী বাকি CSV
             </button>
           </div>
-        </section>
-
-        <section className={cardCls}>
-          <h3 className="text-lg font-bold">ব্যাকআপ থেকে রিস্টোর</h3>
+        </div>
+        <div className="space-y-3">
           <p className="text-base text-ink2">
             রিস্টোর করলে বর্তমান সব ডাটা বদলে ব্যাকআপের ডাটা বসবে। রিস্টোরের আগে
             বর্তমান ডাটার স্ন্যাপশট অ্যাপের ভিতরে রাখা হবে।
@@ -444,14 +444,14 @@ export function SettingsShellView({
               </div>
             </div>
           ) : null}
-        </section>
-
-        <SecurityCard />
-        <CatalogImportCard />
+        </div>
         <StorageCard storageText={storageText} />
-
-        <section className={cardCls}>
-          <h3 className="text-lg font-bold">দোকান ও ডিভাইস</h3>
+        </Collapsible>
+        <Collapsible title="রসিদ প্রিন্ট" summary="কাগজের সাইজ ও লেখার সাইজ ঠিক করুন">
+          <ReceiptSettings />
+        </Collapsible>
+        <Collapsible title="দোকান ও ডিভাইস" summary="দোকানের নাম, ডিভাইসের নাম">
+        <div className="space-y-3">
           <label className="block">
             <span className="mb-1 block font-bold">দোকানের নাম</span>
             <input
@@ -503,10 +503,13 @@ export function SettingsShellView({
             {storageText ? <p>{storageText}</p> : null}
             <p>{supabase.reasonBangla}</p>
           </dl>
-        </section>
-
-        <section className={cardCls}>
-          <h3 className="text-lg font-bold">অন্য ডিভাইসের ডাটা মার্জ করুন</h3>
+        </div>
+        </Collapsible>
+        <Collapsible title="পিন লক ও নিরাপত্তা" summary="অ্যাপ খুলতে পিন, স্বয়ংক্রিয় লক">
+        <SecurityCard />
+        </Collapsible>
+        <Collapsible title="অন্য ফোনের ডাটা মার্জ" summary="অন্য ডিভাইসের ব্যাকআপ এই ফোনে যোগ করুন">
+        <div className="space-y-3">
           <p className="text-base text-ink2">
             ফোনে বিক্রি করে ল্যাপটপে, বা ল্যাপটপ থেকে ফোনে — ব্যাকআপ ফাইল মার্জ
             করলে শুধু নতুন ডাটা যোগ হবে। একই ফাইল দুইবার মার্জ করলেও ডাটা
@@ -567,8 +570,12 @@ export function SettingsShellView({
               </div>
             </div>
           ) : null}
-        </section>
-
+        </div>
+        </Collapsible>
+        <Collapsible title="ওষুধের তালিকা ইমপোর্ট" summary="CSV ফাইল থেকে একসাথে ওষুধ যোগ করুন">
+        <CatalogImportCard />
+        </Collapsible>
+        <Collapsible title="পাইলট চেকলিস্ট ও ডেমো ডাটা" summary="চালু করার ধাপ, ডেমো ডাটা মুছুন">
         <ChecklistCard
           title="প্রথম সেটআপ চেকলিস্ট"
           subtitle="নতুন দোকানে অ্যাপ বসানোর সময় একে একে শেষ করুন।"
@@ -585,8 +592,32 @@ export function SettingsShellView({
           onToggle={(id) => void toggleChecklist("pilot", id)}
         />
 
-        <section className={cardCls}>
-          <h3 className="text-lg font-bold">ল্যাপটপে অ্যাপ ইনস্টল</h3>
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => onNavigate?.("stock")}
+              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
+              ওষুধ: {counts?.productCount ?? 0} টি
+            </button>
+            <button type="button" onClick={() => onNavigate?.("stock", "low")}
+              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
+              স্টক কম: {counts?.lowStockCount ?? 0} টি
+            </button>
+            <button type="button" onClick={() => onNavigate?.("stock", "near_expiry")}
+              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
+              মেয়াদ সতর্কতা: {counts?.nearExpiryCount ?? 0} টি
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => void removeDemo()}
+            className={`${btnCls} bg-red-700 text-white`}
+          >
+            Demo ডাটা মুছুন
+          </button>
+        </div>
+        </Collapsible>
+        <Collapsible title="ল্যাপটপে ইনস্টল ও শর্টকাট" summary="ইনস্টল ও কিবোর্ড শর্টকাট">
+        <div className="space-y-3">
           {installPrompt ? (
             <>
               <p className="text-base text-ink2">
@@ -619,32 +650,8 @@ export function SettingsShellView({
               ))}
             </ul>
           </div>
-        </section>
-
-        <section className={cardCls}>
-          <h3 className="text-lg font-bold">ডাটা</h3>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => onNavigate?.("stock")}
-              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
-              ওষুধ: {counts?.productCount ?? 0} টি
-            </button>
-            <button type="button" onClick={() => onNavigate?.("stock", "low")}
-              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
-              স্টক কম: {counts?.lowStockCount ?? 0} টি
-            </button>
-            <button type="button" onClick={() => onNavigate?.("stock", "near_expiry")}
-              className="min-h-12 rounded-xl bg-raised px-4 font-bold tabular-nums">
-              মেয়াদ সতর্কতা: {counts?.nearExpiryCount ?? 0} টি
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => void removeDemo()}
-            className={`${btnCls} bg-red-700 text-white`}
-          >
-            Demo ডাটা মুছুন
-          </button>
-        </section>
+        </div>
+        </Collapsible>
       </div>
     </div>
   );

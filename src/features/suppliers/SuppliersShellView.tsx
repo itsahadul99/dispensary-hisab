@@ -1,6 +1,9 @@
+import { Collapsible } from "../../ui/Collapsible";
+import { EmptyState } from "../../ui/EmptyState";
+import { toast } from "../../ui/toast";
 import { dateLocale } from "../../i18n";
 import { tr } from "../../i18n";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScreenHeader } from "../../components/StatusBadge";
 import { newId } from "../../db/database";
 import {
@@ -47,6 +50,13 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [errorText, setErrorText] = useState("");
+
+  useEffect(() => {
+    if (message) toast(message, "success");
+  }, [message]);
+  useEffect(() => {
+    if (errorText) toast(errorText, "error");
+  }, [errorText]);
   const [paymentAttemptIds, setPaymentAttemptIds] = useState<
     Record<string, string>
   >({});
@@ -188,8 +198,7 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
         </p>
       </div>
 
-      <section className="rounded-2xl border border-line bg-card p-4 ">
-        <h3 className="mb-2 text-base font-bold text-ink">নতুন সরবরাহকারী</h3>
+      <Collapsible title="+ নতুন সরবরাহকারী যোগ করুন" summary="নাম, ফোন, আগের বাকি">
         <div className="grid gap-2 sm:grid-cols-3">
           <input
             value={newName}
@@ -219,24 +228,15 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
             যোগ করুন
           </button>
         </div>
-      </section>
+      </Collapsible>
 
-      {message && (
-        <p className="rounded-xl bg-accentsoft px-4 py-3 font-semibold text-accentdark">
-          {message}
-        </p>
-      )}
-      {errorText && (
-        <p className="rounded-xl bg-dangerbg px-4 py-3 font-semibold text-dangerink">
-          {errorText}
-        </p>
-      )}
 
       <section className="space-y-3">
         {rows.length === 0 && (
-          <p className="rounded-2xl border border-line bg-card p-4 text-ink2">
-            এখনো সরবরাহকারী নাই। কেনার সময় নাম দিলেই যোগ হয়ে যাবে।
-          </p>
+          <EmptyState
+            title="এখনো সরবরাহকারী নাই"
+            hint="কেনার সময় নাম দিলেই যোগ হয়ে যাবে, অথবা উপরে ট্যাপ করে যোগ করুন।"
+          />
         )}
         {rows.map((row) => (
           <div
@@ -273,6 +273,20 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
               </p>
             </div>
 
+            {row.balancePaisa > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setPayAmounts((prev) => ({
+                    ...prev,
+                    [row.supplierId]: String(row.balancePaisa / 100),
+                  }))
+                }
+                className="mt-3 min-h-12 rounded-xl border-2 border-warnink bg-warnbg px-4 text-base font-bold text-warnink"
+              >
+                পুরো বাকি দিলাম ({formatTaka(row.balancePaisa)})
+              </button>
+            ) : null}
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]">
               <input
                 type="text"
@@ -302,7 +316,7 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                 type="button"
                 disabled={savingId === row.supplierId}
                 onClick={() => void handlePay(row.supplierId, row.name)}
-                className="min-h-12 rounded-xl bg-emerald-600 px-5 font-bold text-white active:scale-[0.98] disabled:opacity-40"
+                className="min-h-14 rounded-xl bg-accent px-5 text-lg font-bold text-white active:scale-[0.98] disabled:opacity-40"
               >
                 {savingId === row.supplierId ? "সেভ হচ্ছে…" : "বাকি পরিশোধ"}
               </button>

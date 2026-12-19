@@ -51,55 +51,60 @@ export function StockItemCard({
   onEdit?: () => void;
   children?: ReactNode;
 }) {
+  const alert =
+    stockDanger ||
+    expirySeverity === "expired" ||
+    expirySeverity === "critical_30";
   return (
-    <div className="rounded-2xl border border-line bg-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <button
-          type="button"
-          onClick={onEdit}
-          disabled={!onEdit}
-          className="min-h-12 min-w-0 flex-1 text-left disabled:cursor-default"
+    <div
+      className={`rounded-2xl border border-line bg-card p-4 ${alert ? "border-l-[6px] border-l-dangerink" : ""}`}
+    >
+      <button
+        type="button"
+        onClick={onEdit}
+        disabled={!onEdit}
+        className="block w-full break-words text-left text-xl font-bold leading-snug disabled:cursor-default"
+      >
+        {title}
+      </button>
+
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span
+          className={`rounded-xl px-3 py-1.5 text-lg font-bold tabular-nums ${
+            stockDanger ? "bg-dangerbg text-dangerink" : "bg-accentsoft text-accentdark"
+          }`}
         >
-          <span className="block text-lg font-bold">
-            {title}
-            {badges.map((badge) => (
-              <span
-                key={badge.label}
-                className={`ml-2 rounded px-2 py-0.5 text-base ${badgeCls[badge.tone]}`}
-              >
-                {badge.label}
-              </span>
-            ))}
+          {stockLabel}
+        </span>
+        {expiryYearMonth ? (
+          <ExpiryBadge
+            severity={expirySeverity ?? "warning_90"}
+            expiryYearMonth={expiryYearMonth}
+          />
+        ) : expiryYearMonth === null ? (
+          <span className="rounded-full bg-warnbg px-2.5 py-1 text-base font-bold text-warnink">
+            মেয়াদ জানা নাই
           </span>
-          {subtitle ? (
-            <span className="block text-base text-ink2 tabular-nums">
-              {subtitle}
-            </span>
-          ) : null}
-        </button>
-        <div className="flex flex-wrap items-center gap-2">
+        ) : null}
+        {badges.map((badge) => (
           <span
-            className={`rounded-xl bg-raised px-3 py-1.5 font-bold tabular-nums ${stockDanger ? "text-dangerink" : "text-ink"}`}
+            key={badge.label}
+            className={`rounded-full px-2.5 py-1 text-base font-bold ${badgeCls[badge.tone]}`}
           >
-            {stockLabel}
+            {badge.label}
           </span>
-          {expiryYearMonth ? (
-            <ExpiryBadge
-              severity={expirySeverity ?? "warning_90"}
-              expiryYearMonth={expiryYearMonth}
-            />
-          ) : expiryYearMonth === null ? (
-            <span className="rounded-full bg-raised px-2.5 py-0.5 text-base font-bold">
-              মেয়াদ জানা নাই
-            </span>
-          ) : null}
-        </div>
+        ))}
       </div>
+
+      {subtitle ? (
+        <p className="mt-2 break-words text-base text-ink2">{subtitle}</p>
+      ) : null}
+
       {onEdit ? (
         <button
           type="button"
           onClick={onEdit}
-          className="mt-3 mr-2 min-h-12 rounded-xl border border-accent bg-card px-4 font-bold text-accentdark"
+          className="mt-3 min-h-12 w-full rounded-xl border-2 border-accent bg-card px-4 text-base font-bold text-accentdark sm:w-auto"
         >
           দাম/পরিমাণ ঠিক করুন
         </button>

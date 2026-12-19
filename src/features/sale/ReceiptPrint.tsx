@@ -1,6 +1,20 @@
 import { dateLocale } from "../../i18n";
 import type { SaleItemRecord, SaleRecord } from "../../db/database";
 import { formatTaka } from "../../domain/money";
+import { getMetaValue } from "../../db/eventService";
+import { useLiveData } from "../../db/useLiveData";
+import { PAPERS, SIZE_FACTOR, getReceiptPrefs } from "../../platform/receiptPrefs";
+
+/** "261219-007": date + that day's running number. Old sales fall back to the id tail. */
+export function formatReceiptNo(
+  businessDate: string,
+  receiptNo: number | undefined,
+  id: string,
+): string {
+  if (!receiptNo) return id.slice(-6);
+  const ymd = businessDate.replace(/-/g, "").slice(2);
+  return `${ymd}-${String(receiptNo).padStart(3, "0")}`;
+}
 
 /**
  * Printable receipt for the last completed sale (Phase 6, optional print —
@@ -15,6 +29,16 @@ export function ReceiptPrint({
   sale: SaleRecord;
   items: SaleItemRecord[];
 }) {
+  // The receipt carries the shop's own name (Settings → দোকান ও ডিভাইস).
+  const { data: shop } = useLiveData(async () =>
+    ((await getMetaValue("shopName")) ?? "").trim(),
+  );
+  const prefs = getReceiptPrefs();
+  const paper = PAPERS[prefs.paper];
+  const base = Math.round(paper.basePx * SIZE_FACTOR[prefs.size]);
+  const small = Math.round(base * 0.9);
+  const total = Math.round(base * 1.3);
+  const title = Math.round(base * 1.5);
   const when = new Date(sale.createdAt).toLocaleString(dateLocale(), {
     day: "numeric",
     month: "short",
@@ -23,20 +47,29 @@ export function ReceiptPrint({
     minute: "2-digit",
   });
   return (
-    <div id="receipt-print" aria-hidden="true">
+    <div
+      id="receipt-print"
+      aria-hidden="true"
+      style={{ width: paper.width, fontSize: base }}
+    >
+      <style>{`@media print { @page { size: ${paper.page}; margin: 4mm; } #receipt-print { width: ${paper.width} !important; } }`}</style>
       <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: 18, fontWeight: 800 }}>ডিসপেনসারি হিসাব</div>
-        <div style={{ fontSize: 12 }}>{when}</div>
-        <div style={{ fontSize: 12 }}>রসিদ #{sale.id.slice(-6)}</div>
+        <div {...(shop ? { "data-no-i18n": "" } : {})} style={{ fontSize: title, fontWeight: 800 }}>
+          {shop || "ডিসপেনসারি হিসাব"}
+        </div>
+        <div style={{ fontSize: small }}>{when}</div>
+        <div style={{ fontSize: small }}>
+          রসিদ #{formatReceiptNo(sale.businessDate, sale.receiptNo, sale.id)}
+        </div>
       </div>
       <hr />
       <table
-        style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}
+        style={{ width: "100%", fontSize: base, borderCollapse: "collapse" }}
       >
         <tbody>
           {items.map((item) => (
             <tr key={item.id}>
-              <td style={{ padding: "2px 0" }}>
+              <td style={{ padding: "3px 0" }}>
                 {item.productNameSnapshot}
                 <span style={{ color: "#444" }}>
                   {" "}
@@ -52,7 +85,7 @@ export function ReceiptPrint({
       </table>
       <hr />
       <table
-        style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}
+        style={{ width: "100%", fontSize: base, borderCollapse: "collapse" }}
       >
         <tbody>
           <tr>
@@ -78,7 +111,7 @@ export function ReceiptPrint({
               </td>
             </tr>
           ) : null}
-          <tr style={{ fontWeight: 800, fontSize: 15 }}>
+          <tr style={{ fontWeight: 800, fontSize: total }}>
             <td>চূড়ান্ত বিল</td>
             <td style={{ textAlign: "right" }}>
               {formatTaka(sale.totalPaisa)}
@@ -109,7 +142,7 @@ export function ReceiptPrint({
         </tbody>
       </table>
       <hr />
-      <div style={{ textAlign: "center", fontSize: 12 }}>
+      <div style={{ textAlign: "center", fontSize: small }}>
         ধন্যবাদ, আবার আসবেন
       </div>
     </div>

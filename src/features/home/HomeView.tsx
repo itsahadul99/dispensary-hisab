@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   BarChart3,
+  CheckCircle2,
   Boxes,
   Calculator,
   ClipboardList,
@@ -38,8 +39,30 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     FIRST_RUN_CHECKLIST,
     parseChecklistState(firstRun?.raw),
   );
+  const attention = [
+    {
+      label: "মেয়াদ কাছে",
+      count: counts?.nearExpiryCount ?? 0,
+      go: () => onNavigate("stock", "near_expiry"),
+    },
+    {
+      label: "স্টক কম — কিনতে হবে",
+      count: counts?.lowStockCount ?? 0,
+      go: () => onNavigate("stock", "low"),
+    },
+    {
+      label: "সরবরাহকারীর বাকি",
+      count: counts?.supplierDueCount ?? 0,
+      go: () => onNavigate("suppliers"),
+    },
+    {
+      label: "কেনা এন্ট্রি বাকি",
+      count: counts?.pendingPurchaseCount ?? 0,
+      go: () => onNavigate("purchase"),
+    },
+  ].filter((i) => i.count > 0);
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Four primary big buttons per Section 4.1 & Section 6 */}
       <section aria-label="প্রধান কাজ">
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -69,13 +92,15 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             icon={<PackagePlus className="h-7 w-7" aria-hidden="true" />}
             onClick={() => onNavigate("purchase")}
           />
-          <BigActionTile
-            title="আজকের হিসাব"
-            subtitle="ক্যাশ ড্রয়ার, খরচ ও দিন শেষ"
-            tone="emerald"
-            icon={<Calculator className="h-7 w-7" aria-hidden="true" />}
-            onClick={() => onNavigate("cash")}
-          />
+          <div className="col-span-2 sm:col-span-1">
+            <BigActionTile
+              title="আজকের হিসাব"
+              subtitle="ক্যাশ ড্রয়ার, খরচ ও দিন শেষ"
+              tone="emerald"
+              icon={<Calculator className="h-7 w-7" aria-hidden="true" />}
+              onClick={() => onNavigate("cash")}
+            />
+          </div>
         </div>
       </section>
 
@@ -96,9 +121,45 @@ export function HomeView({ onNavigate }: HomeViewProps) {
         </button>
       ) : null}
 
+      {/* Only what needs attention: zeros are hidden, nothing = reassurance. */}
+      <section aria-label="সতর্কতা">
+        {attention.length === 0 ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-line bg-accentsoft p-4">
+            <CheckCircle2 className="h-7 w-7 shrink-0 text-accentdark" aria-hidden="true" />
+            <p className="text-lg font-bold text-accentdark">
+              {counts && counts.productCount === 0
+                ? "শুরু করতে স্টকে ওষুধ যোগ করুন"
+                : "সব ঠিক আছে — এখন কোনো জরুরি কাজ নেই"}
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-line bg-card p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <AlertTriangle className="h-6 w-6 text-warnink" aria-hidden="true" />
+              <h2 className="text-lg font-bold text-ink">জরুরি কাজ</h2>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {attention.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={item.go}
+                  className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-warnbg px-4 py-3 text-left"
+                >
+                  <span className="text-lg font-semibold text-ink">{item.label}</span>
+                  <span className="shrink-0 text-2xl font-bold text-warnink tabular-nums">
+                    {item.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Today summary cards per Section 13 */}
       <section aria-label="আজকের সারসংক্ষেপ">
-        <h2 className="mb-3 text-base font-bold text-ink">
+        <h2 className="mb-3 text-lg font-bold text-ink">
           আজকের সংক্ষিপ্ত হিসাব
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -154,69 +215,6 @@ export function HomeView({ onNavigate }: HomeViewProps) {
               কোন বিক্রিতে কত — বিস্তারিত দেখুন
             </p>
           </button>
-        </div>
-      </section>
-
-      {/* Alerts on Home per Section 4.1 */}
-      <section aria-label="সতর্কতা">
-        <div className="rounded-2xl border border-line bg-card p-4 ">
-          <div className="mb-3 flex items-center gap-2">
-            <AlertTriangle
-              className="h-6 w-6 text-warnink"
-              aria-hidden="true"
-            />
-            <h2 className="text-base font-bold text-ink">জরুরি নোটিশ</h2>
-          </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => onNavigate("stock", "near_expiry")}
-              className="flex min-h-12 items-center justify-between rounded-xl bg-raised px-4 py-3 text-left transition-colors hover:bg-raised"
-            >
-              <span className="text-base font-semibold text-ink">
-                মেয়াদ কাছে (৩০/৬০/৯০ দিন)
-              </span>
-              <span className="text-xl font-bold text-ink tabular-nums">
-                {counts?.nearExpiryCount ?? 0} টি
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("stock", "low")}
-              className="flex min-h-12 items-center justify-between rounded-xl bg-raised px-4 py-3 text-left transition-colors hover:bg-raised"
-            >
-              <span className="text-base font-semibold text-ink">
-                স্টক কম / কেনার তালিকা
-              </span>
-              <span className="text-xl font-bold text-ink tabular-nums">
-                {counts?.lowStockCount ?? 0} টি
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("suppliers")}
-              className="flex min-h-12 items-center justify-between rounded-xl bg-raised px-4 py-3 text-left transition-colors hover:bg-raised"
-            >
-              <span className="text-base font-semibold text-ink">
-                সরবরাহকারী বাকি আছে
-              </span>
-              <span className="text-xl font-bold text-ink tabular-nums">
-                {counts?.supplierDueCount ?? 0} জন
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("purchase")}
-              className="flex min-h-12 items-center justify-between rounded-xl bg-raised px-4 py-3 text-left transition-colors hover:bg-raised"
-            >
-              <span className="text-base font-semibold text-ink">
-                কেনা এন্ট্রি বাকি আছে
-              </span>
-              <span className="text-xl font-bold text-ink tabular-nums">
-                {counts?.pendingPurchaseCount ?? 0} টি
-              </span>
-            </button>
-          </div>
         </div>
       </section>
 

@@ -5,17 +5,23 @@ import type { ExpirySeverity } from "../domain/types";
 export function OfflineSyncBadge({ isOnline }: { isOnline: boolean }) {
   if (isOnline) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-lg bg-accentsoft px-3 py-1.5 text-base font-semibold text-accentdark">
+      <span
+        title="সব সেভ আছে"
+        className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-accentsoft px-3 text-base font-semibold text-accentdark sm:min-h-0 sm:rounded-lg sm:py-1.5"
+      >
         <Wifi className="h-5 w-5" aria-hidden="true" />
-        সব সেভ আছে
+        <span className="sr-only sm:not-sr-only">সব সেভ আছে</span>
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-lg bg-warnbg px-3 py-1.5 text-base font-semibold text-warnink">
+    <span
+      title="অফলাইন — হিসাব এই ফোনে সেভ হচ্ছে"
+      className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-warnbg px-3 text-base font-semibold text-warnink sm:min-h-0 sm:rounded-lg sm:py-1.5"
+    >
       <WifiOff className="h-5 w-5" aria-hidden="true" />
-      অফলাইন — হিসাব এই ফোনে সেভ হচ্ছে
+      <span className="sr-only sm:not-sr-only">অফলাইন — হিসাব এই ফোনে সেভ হচ্ছে</span>
     </span>
   );
 }
@@ -88,7 +94,7 @@ export function ScreenHeader({
 }) {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
         {onBack ? (
           <button
             type="button"
@@ -102,7 +108,7 @@ export function ScreenHeader({
             </kbd>
           </button>
         ) : null}
-        <div>
+        <div className="min-w-0 break-words">
           <h2 className="text-2xl font-bold text-ink sm:text-3xl">{title}</h2>
           {subtitle ? <p className="text-base text-ink2">{subtitle}</p> : null}
         </div>

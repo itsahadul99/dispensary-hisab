@@ -1,3 +1,5 @@
+import { Collapsible } from "../../ui/Collapsible";
+import { toast } from "../../ui/toast";
 import { dateLocale } from "../../i18n";
 import { tr } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -85,6 +87,17 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState("");
   const [errorText, setErrorText] = useState("");
   const [attemptId, setAttemptId] = useState(() => newId("purchase"));
+
+  // Results appear as a toast: visible wherever the page is scrolled to.
+  useEffect(() => {
+    if (message) {
+      toast(message, "success");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [message]);
+  useEffect(() => {
+    if (errorText) toast(errorText, "error");
+  }, [errorText]);
 
   useEffect(() => {
     setDirty("purchase", lines.length > 0);
@@ -370,7 +383,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       : [{ value: product.baseUnit, label: product.baseUnit }];
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${lines.length > 0 ? "pb-28 lg:pb-0" : ""}`}>
       <ScreenHeader
         title="কেনা"
         subtitle="SR ডেলিভারি ও নিজে কেনার হিসাব"
@@ -575,18 +588,18 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
 
       {/* Shopping list */}
       {(data?.shopping ?? []).length > 0 && (
-        <section className="rounded-2xl border border-line bg-card p-4 ">
-          <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-ink">
-            <ClipboardList className="h-5 w-5" aria-hidden="true" /> কেনার লিস্ট
-            (কম স্টক)
-          </h3>
+        <Collapsible
+          title="কেনার লিস্ট (কম স্টক)"
+          summary={`${data?.shopping.length ?? 0}টি ওষুধ কম আছে`}
+          icon={<ClipboardList className="h-6 w-6" aria-hidden="true" />}
+        >
           <div className="space-y-2">
             {data?.shopping.map((entry) => {
               const product = productById.get(entry.productId);
               return (
                 <div
                   key={entry.productId}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-raised px-4 py-2"
+                  className="flex flex-col gap-2 rounded-xl bg-raised px-4 py-2 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <span className="text-base font-semibold text-ink">
                     {entry.productName} {entry.strength}
@@ -600,7 +613,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                         : ""}
                     </span>
                   </span>
-                  <span className="flex shrink-0 flex-wrap gap-2">
+                  <span className="flex flex-wrap gap-2 sm:shrink-0">
                     <button
                       type="button"
                       onClick={() => editor.open(entry.productId)}
@@ -628,7 +641,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
               );
             })}
           </div>
-        </section>
+        </Collapsible>
       )}
 
       {/* Lines */}
@@ -663,7 +676,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                     <Trash2 className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3">
                   <label className="block">
                     <span className="mb-1 block text-base font-semibold text-ink2">
                       পরিমাণ
@@ -700,22 +713,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-base font-semibold text-ink2">
-                      বোনাস / ফ্রি (একই একক)
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.freeQuantity}
-                      placeholder="0"
-                      onChange={(e) =>
-                        updateLine(index, { freeQuantity: e.target.value })
-                      }
-                      className={inputCls}
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-base font-semibold text-ink2">
-                      মোট ক্রয়মূল্য (টাকা)
+                      এই ওষুধের মোট দাম (টাকা)
                     </span>
                     <input
                       type="text"
@@ -741,6 +739,27 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                       className={inputCls}
                     />
                   </label>
+                </div>
+                <details className="mt-3 rounded-xl bg-raised px-3 py-2">
+                  <summary className="min-h-10 cursor-pointer select-none py-2 text-base font-bold text-accentdark">
+                    বোনাস ও ব্যাচ নম্বর (দরকার হলে)
+                  </summary>
+                  <div className="grid grid-cols-2 gap-3 pb-2">
+                  <label className="block">
+                    <span className="mb-1 block text-base font-semibold text-ink2">
+                      বোনাস / ফ্রি (একই একক)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={draft.freeQuantity}
+                      placeholder="0"
+                      onChange={(e) =>
+                        updateLine(index, { freeQuantity: e.target.value })
+                      }
+                      className={inputCls}
+                    />
+                  </label>
                   <label className="block">
                     <span className="mb-1 block text-base font-semibold text-ink2">
                       ব্যাচ নম্বর (না দিলেও চলবে)
@@ -753,7 +772,15 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                       className={inputCls}
                     />
                   </label>
-                </div>
+                  </div>
+                </details>
+                {!draft.expiryYearMonth || !draft.costTaka.trim() ? (
+                  <p className="mt-2 text-base font-bold text-warnink">
+                    {!draft.costTaka.trim() ? "দাম দিন" : ""}
+                    {!draft.costTaka.trim() && !draft.expiryYearMonth ? " · " : ""}
+                    {!draft.expiryYearMonth ? "মেয়াদ দিন" : ""}
+                  </p>
+                ) : null}
                 {planned && (
                   <p className="mt-2 text-base text-ink2 tabular-nums">
                     স্টকে যোগ হবে {planned.totalBaseUnits} {product.baseUnit}
@@ -773,7 +800,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
 
       {/* Bill / payment */}
       <section className="rounded-2xl border border-line bg-card p-4 ">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 items-end gap-3">
           <label className="block">
             <span className="mb-1 block text-base font-semibold text-ink2">
               মোট বিল (টাকা)
@@ -791,7 +818,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
           </label>
           <label className="block">
             <span className="mb-1 block text-base font-semibold text-ink2">
-              এখন নগদ দিলাম (টাকা)
+              নগদ দিলাম (টাকা)
             </span>
             <input
               type="text"
@@ -802,6 +829,43 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
               className={inputCls}
             />
           </label>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setPaidTaka(String(billPaisa / 100))}
+            className={`${chipCls} border-line bg-raised text-ink`}
+          >
+            পুরো বিল নগদ
+          </button>
+          <button
+            type="button"
+            onClick={() => setPaidTaka("0")}
+            className={`${chipCls} border-line bg-raised text-ink`}
+          >
+            পুরোটা বাকি
+          </button>
+          <span
+            className={`flex min-h-12 items-center rounded-xl px-3 text-base font-bold tabular-nums ${
+              duePaisa > 0
+                ? "bg-warnbg text-warnink"
+                : duePaisa < 0
+                  ? "bg-sky-100 text-sky-900"
+                  : "bg-emerald-100 text-accentdark"
+            }`}
+          >
+            {duePaisa > 0
+              ? `বাকি থাকবে ${formatTaka(duePaisa)}`
+              : duePaisa < 0
+                ? `অগ্রিম যাবে ${formatTaka(-duePaisa)}`
+                : "বাকি নাই"}
+          </span>
+        </div>
+        <details className="mt-3 rounded-xl bg-raised px-3 py-2">
+          <summary className="min-h-10 cursor-pointer select-none py-2 text-base font-bold text-accentdark">
+            মেমো, ছবি, যাতায়াত খরচ (দরকার হলে)
+          </summary>
+          <div className="grid grid-cols-1 gap-3 pb-2 sm:grid-cols-2">
           {mode === "self_purchase" && !pendingPurchase && (
             <label className="block">
               <span className="mb-1 block text-base font-semibold text-ink2">
@@ -828,31 +892,8 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             />
           </label>
           <MemoPhotoField value={memoPhoto} onChange={setMemoPhoto} />
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setPaidTaka(String(billPaisa / 100))}
-            className={`${chipCls} border-line bg-raised text-ink`}
-          >
-            পুরো বিল নগদ
-          </button>
-          <span
-            className={`flex min-h-12 items-center rounded-xl px-3 text-base font-bold tabular-nums ${
-              duePaisa > 0
-                ? "bg-warnbg text-warnink"
-                : duePaisa < 0
-                  ? "bg-sky-100 text-sky-900"
-                  : "bg-emerald-100 text-accentdark"
-            }`}
-          >
-            {duePaisa > 0
-              ? `বাকি থাকবে ${formatTaka(duePaisa)}`
-              : duePaisa < 0
-                ? `অগ্রিম যাবে ${formatTaka(-duePaisa)}`
-                : "বাকি নাই"}
-          </span>
-        </div>
+          </div>
+        </details>
         {plan && plan.warningsBangla.length > 0 && (
           <p className="mt-2 text-base font-medium text-warnink">
             {plan.warningsBangla.join(" · ")}
@@ -865,18 +906,37 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
         )}
       </section>
 
-      {message && (
-        <p className="rounded-xl bg-accentsoft px-4 py-3 font-semibold text-accentdark">
-          {message}
-        </p>
-      )}
-      {errorText && (
-        <p className="rounded-xl bg-dangerbg px-4 py-3 font-semibold text-dangerink">
-          {errorText}
-        </p>
-      )}
 
-      <div className="flex flex-col gap-3 sm:flex-row">
+      {lines.length > 0 ? (
+        <div className="fixed inset-x-0 bottom-[calc(4rem+1px)] z-20 border-t-2 border-accent bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold text-ink2">
+                {lines.length}টি ওষুধ · মোট বিল
+              </p>
+              <p className="truncate text-3xl font-bold leading-tight text-ink tabular-nums">
+                {formatTaka(billPaisa)}
+              </p>
+              {duePaisa !== 0 ? (
+                <p className="text-base font-bold text-warnink tabular-nums">
+                  {duePaisa > 0
+                    ? `বাকি ${formatTaka(duePaisa)}`
+                    : `অগ্রিম ${formatTaka(-duePaisa)}`}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              disabled={saving || !plan}
+              onClick={() => void handleDone()}
+              className="min-h-16 shrink-0 rounded-2xl bg-accent px-5 text-xl font-bold text-white active:scale-[0.98] disabled:opacity-40"
+            >
+              {saving ? "সেভ হচ্ছে…" : pendingPurchase ? "সম্পূর্ণ করুন" : "সেভ করুন"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <div className={`flex flex-col gap-3 sm:flex-row ${lines.length > 0 ? "hidden lg:flex" : ""}`}>
         <button
           type="button"
           disabled={saving || lines.length === 0 || !plan}

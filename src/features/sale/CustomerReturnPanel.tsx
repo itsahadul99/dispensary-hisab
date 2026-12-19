@@ -1,3 +1,4 @@
+import { confirmDialog } from "../../ui/dialogs";
 import { dateLocale } from "../../i18n";
 import { useMemo, useState } from "react";
 import { Undo2 } from "lucide-react";
@@ -85,12 +86,12 @@ export function CustomerReturnPanel({ onClose }: { onClose: () => void }) {
       condition === "good"
         ? "আবার বিক্রির স্টকে যোগ হবে"
         : "স্টকে ফিরবে না (শুধু রেকর্ড থাকবে)";
-    if (
-      !window.confirm(
-        `${picked.item.productNameSnapshot} × ${qty}\nগ্রাহককে ফেরত: ${formatTaka(refundPaisa)}\n${lines}\n\nনিশ্চিত?`,
-      )
-    )
-      return;
+    const ok = await confirmDialog({
+      title: "ফেরত নিশ্চিত করবেন?",
+      message: `${picked.item.productNameSnapshot} × ${qty}\nগ্রাহককে ফেরত: ${formatTaka(refundPaisa)}\n${lines}`,
+      confirmLabel: "নিশ্চিত",
+    });
+    if (!ok) return;
     setBusy(true);
     setErrorText("");
     try {

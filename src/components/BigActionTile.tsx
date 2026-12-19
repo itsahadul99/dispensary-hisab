@@ -26,7 +26,7 @@ export function BigActionTile({
     <button
       type="button"
       onClick={onClick}
-      className={`relative flex min-h-32 w-full flex-col justify-between overflow-hidden rounded-2xl border-2 p-5 text-left transition-colors active:scale-[0.99] focus-visible:outline-none sm:min-h-36 ${
+      className={`relative flex min-h-28 w-full flex-col justify-between overflow-hidden rounded-2xl border-2 p-4 sm:p-5 text-left transition-colors active:scale-[0.99] focus-visible:outline-none sm:min-h-36 ${
         primary
           ? "border-accentdark bg-accent text-white hover:bg-accentdark"
           : "border-line bg-card text-ink hover:bg-raised"
@@ -48,8 +48,8 @@ export function BigActionTile({
           </kbd>
         ) : null}
       </div>
-      <div className="mt-3">
-        <p className="text-3xl font-bold sm:text-4xl">{title}</p>
+      <div className="mt-2">
+        <p className="text-2xl font-bold sm:text-4xl">{title}</p>
         <p
           className={`mt-1 text-base font-medium ${primary ? "text-white/90" : "text-ink2"}`}
         >

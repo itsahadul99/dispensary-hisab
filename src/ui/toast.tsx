@@ -1,0 +1,78 @@
+import { CheckCircle2, AlertTriangle, X } from "lucide-react";
+import { useEffect, useState } from "react";
+
+/**
+ * Short feedback that does not push the page around. Success disappears by
+ * itself; errors stay until dismissed so they cannot be missed.
+ */
+export type ToastTone = "success" | "error" | "info";
+
+interface ToastItem {
+  id: number;
+  message: string;
+  tone: ToastTone;
+}
+
+let push: ((t: Omit<ToastItem, "id">) => void) | null = null;
+let counter = 0;
+
+export function toast(message: string, tone: ToastTone = "success"): void {
+  push?.({ message, tone });
+}
+
+export function ToastHost() {
+  const [items, setItems] = useState<ToastItem[]>([]);
+
+  useEffect(() => {
+    push = (t) => {
+      const id = ++counter;
+      setItems((prev) => [...prev.slice(-2), { ...t, id }]);
+      if (t.tone !== "error") {
+        window.setTimeout(
+          () => setItems((prev) => prev.filter((x) => x.id !== id)),
+          2500,
+        );
+      }
+    };
+    return () => {
+      push = null;
+    };
+  }, []);
+
+  if (items.length === 0) return null;
+  return (
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-50 flex flex-col items-center gap-2 px-3"
+    >
+      {items.map((t) => (
+        <div
+          key={t.id}
+          role={t.tone === "error" ? "alert" : "status"}
+          className={`${t.tone === "error" ? "pointer-events-auto" : "pointer-events-none"} flex w-full max-w-md items-start gap-3 rounded-2xl border-2 px-4 py-2.5 shadow-lg ${
+            t.tone === "error"
+              ? "border-dangerink bg-dangerbg text-dangerink"
+              : "border-accent bg-accentsoft text-accentdark"
+          }`}
+        >
+          {t.tone === "error" ? (
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
+          )}
+          <p className="flex-1 text-lg font-bold">{t.message}</p>
+          {t.tone === "error" ? (
+          <button
+            type="button"
+            aria-label="বন্ধ করুন"
+            onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))}
+            className="grid min-h-10 min-w-10 place-items-center"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}

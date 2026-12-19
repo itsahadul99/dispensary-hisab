@@ -1,4 +1,4 @@
-import { tr } from "../i18n";
+import { confirmDialog } from "../ui/dialogs";
 import { useMemo, useState } from "react";
 import type { StockRow } from "../db/repositories";
 import { editProductAndBatch, editProductOnly } from "../db/stockService";
@@ -167,11 +167,11 @@ export function MedicineEditPanel({
         false,
       );
       if (!first.saved) {
-        const ok = window.confirm(
-          tr("সাবধান:\n") +
-            first.plan.confirmReasonsBangla.join("\n") +
-            tr("\n\nঠিক আছে, সেভ করব?"),
-        );
+        const ok = await confirmDialog({
+          title: "সাবধান",
+          message: first.plan.confirmReasonsBangla.join("\n"),
+          confirmLabel: "ঠিক আছে, সেভ করুন",
+        });
         if (!ok) {
           setSaving(false);
           return;
@@ -192,7 +192,8 @@ export function MedicineEditPanel({
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border-2 border-accent bg-card p-4">
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 sm:p-4">
+    <section className="mx-auto min-h-full max-w-3xl space-y-4 bg-card p-4 pb-28 sm:min-h-0 sm:rounded-2xl sm:border-2 sm:border-accent sm:pb-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-xl font-bold">
@@ -251,6 +252,79 @@ export function MedicineEditPanel({
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {isStripItem ? (
+          <label className={labelCls}>
+            বিক্রির দাম — প্রতি স্ট্রিপ (টাকা)
+            <input
+              type="number"
+              min="0"
+              inputMode="decimal"
+              className={inputCls}
+              value={mrpStrip}
+              onChange={(e) => setMrpStrip(e.target.value)}
+            />
+            <span className="text-base font-semibold text-ink3">
+              প্রতি পিস প্রায় {formatTaka(Math.round(parseTaka(mrpStrip) / pieces))}
+            </span>
+          </label>
+        ) : (
+          <label className={labelCls}>
+            বিক্রির দাম — প্রতি {product.baseUnit} (টাকা)
+            <input
+              type="number"
+              min="0"
+              inputMode="decimal"
+              className={inputCls}
+              value={mrpPiece}
+              onChange={(e) => setMrpPiece(e.target.value)}
+            />
+          </label>
+        )}
+        <label className={labelCls}>
+          স্টক কম সতর্কতা (পিসের নিচে গেলে)
+          <input
+            type="number"
+            min="0"
+            className={inputCls}
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <label className="flex min-h-12 items-center gap-2 font-bold">
+            <input
+              type="checkbox"
+              className="h-6 w-6"
+              checked={isAntibiotic}
+              onChange={(e) => setIsAntibiotic(e.target.checked)}
+            />
+            অ্যান্টিবায়োটিক
+          </label>
+          <label className="flex min-h-12 items-center gap-2 font-bold">
+            <input
+              type="checkbox"
+              className="h-6 w-6"
+              checked={isPrescriptionOnly}
+              onChange={(e) => setIsPrescriptionOnly(e.target.checked)}
+            />
+            প্রেসক্রিপশন লাগে
+          </label>
+          <label className="flex min-h-12 items-center gap-2 font-bold">
+            <input
+              type="checkbox"
+              className="h-6 w-6"
+              checked={isControlled}
+              onChange={(e) => setIsControlled(e.target.checked)}
+            />
+            নিয়ন্ত্রিত ওষুধ (আলাদা রেজিস্টার)
+          </label>
+      </div>
+      <details className="rounded-xl bg-raised px-3 py-2">
+        <summary className="min-h-12 cursor-pointer select-none py-3 text-lg font-bold text-accentdark">
+          নাম, কোম্পানি, স্ট্রিপে পিস (বদলাতে হলে)
+        </summary>
+        <div className="grid gap-3 pb-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className={labelCls}>
           ওষুধের নাম
           <input
@@ -302,74 +376,8 @@ export function MedicineEditPanel({
             onChange={(e) => setPiecesPerStrip(e.target.value)}
           />
         </label>
-        {isStripItem ? (
-          <label className={labelCls}>
-            বিক্রির দাম — প্রতি স্ট্রিপ (টাকা)
-            <input
-              type="number"
-              min="0"
-              inputMode="decimal"
-              className={inputCls}
-              value={mrpStrip}
-              onChange={(e) => setMrpStrip(e.target.value)}
-            />
-            <span className="text-base font-semibold text-ink3">
-              প্রতি পিস প্রায় {formatTaka(Math.round(parseTaka(mrpStrip) / pieces))}
-            </span>
-          </label>
-        ) : (
-          <label className={labelCls}>
-            বিক্রির দাম — প্রতি {product.baseUnit} (টাকা)
-            <input
-              type="number"
-              min="0"
-              inputMode="decimal"
-              className={inputCls}
-              value={mrpPiece}
-              onChange={(e) => setMrpPiece(e.target.value)}
-            />
-          </label>
-        )}
-        <label className={labelCls}>
-          স্টক কম সতর্কতা (পিসের নিচে গেলে)
-          <input
-            type="number"
-            min="0"
-            className={inputCls}
-            value={threshold}
-            onChange={(e) => setThreshold(e.target.value)}
-          />
-        </label>
-        <div className="flex flex-wrap items-center gap-4">
-          <label className="flex min-h-12 items-center gap-2 font-bold">
-            <input
-              type="checkbox"
-              className="h-6 w-6"
-              checked={isAntibiotic}
-              onChange={(e) => setIsAntibiotic(e.target.checked)}
-            />
-            অ্যান্টিবায়োটিক
-          </label>
-          <label className="flex min-h-12 items-center gap-2 font-bold">
-            <input
-              type="checkbox"
-              className="h-6 w-6"
-              checked={isPrescriptionOnly}
-              onChange={(e) => setIsPrescriptionOnly(e.target.checked)}
-            />
-            প্রেসক্রিপশন লাগে
-          </label>
-          <label className="flex min-h-12 items-center gap-2 font-bold">
-            <input
-              type="checkbox"
-              className="h-6 w-6"
-              checked={isControlled}
-              onChange={(e) => setIsControlled(e.target.checked)}
-            />
-            নিয়ন্ত্রিত ওষুধ (আলাদা রেজিস্টার)
-          </label>
         </div>
-      </div>
+      </details>
 
       {batch ? (
         <div className="space-y-3 border-t border-line pt-3">
@@ -494,14 +502,26 @@ export function MedicineEditPanel({
         </p>
       )}
 
-      <button
-        type="button"
-        disabled={saving}
-        onClick={() => void save()}
-        className="min-h-14 w-full rounded-xl bg-accent px-5 text-lg font-bold text-white disabled:opacity-50 sm:w-auto"
-      >
-        {saving ? "সেভ হচ্ছে…" : "ঠিক করে সেভ করুন"}
-      </button>
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-accent bg-card p-3 sm:static sm:border-0 sm:p-0">
+        <div className="mx-auto flex max-w-3xl gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-14 rounded-xl border-2 border-line bg-card px-5 text-lg font-bold"
+          >
+            বাতিল
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void save()}
+            className="min-h-14 flex-1 rounded-xl bg-accent px-5 text-lg font-bold text-white disabled:opacity-50 sm:flex-none"
+          >
+            {saving ? "সেভ হচ্ছে…" : "ঠিক করে সেভ করুন"}
+          </button>
+        </div>
+      </div>
     </section>
+    </div>
   );
 }

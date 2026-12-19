@@ -1,3 +1,4 @@
+import { confirmDialog } from "../../ui/dialogs";
 import { useState } from "react";
 import { ScreenHeader } from "../../components/StatusBadge";
 import { MedicineSearchField } from "../../components/MedicineSearchField";
@@ -58,6 +59,7 @@ export function StockShellView({
   const [totalCost, setTotalCost] = useState("");
   const [message, setMessage] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [showEntry, setShowEntry] = useState(false);
   const [newName, setNewName] = useState("");
   const [newStrength, setNewStrength] = useState("");
   const [newCompany, setNewCompany] = useState("");
@@ -194,6 +196,14 @@ export function StockShellView({
 
       {editor.sheet(allRows ?? rows)}
 
+      <button
+        type="button"
+        onClick={() => setShowEntry((v) => !v)}
+        className="min-h-14 w-full rounded-xl border-2 border-accent bg-card px-4 text-lg font-bold text-accentdark"
+      >
+        {showEntry ? "শুরুর স্টক এন্ট্রি বন্ধ করুন" : "+ শুরুর স্টক এন্ট্রি"}
+      </button>
+      {showEntry ? (
       <section className="rounded-2xl border border-line bg-card p-4">
         <h3 className="text-lg font-bold">শুরুর স্টক এন্ট্রি</h3>
         <p className="text-base text-ink2">
@@ -397,6 +407,7 @@ export function StockShellView({
           </div>
         ) : null}
       </section>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {STOCK_FILTERS.map((f) => (
@@ -459,11 +470,14 @@ export function StockShellView({
                 {action === "destroy" ? (
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        window.confirm(
-                          "এই মেয়াদ শেষ স্টক নষ্ট হিসেবে রেকর্ড করবেন?",
-                        )
+                        await confirmDialog({
+                          title: "নষ্ট হিসেবে রেকর্ড করবেন?",
+                          message: "এই মেয়াদ শেষ স্টক নষ্ট হিসেবে রেকর্ড করবেন?",
+                          confirmLabel: "নষ্ট করুন",
+                          tone: "danger",
+                        })
                       )
                         void runBatchAction(
                           () => destroyQuarantinedBatch(entry.batch.id),
