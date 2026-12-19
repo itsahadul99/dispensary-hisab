@@ -7,6 +7,12 @@ import {
   loadRegistry,
   syncActiveShopNames,
 } from "../platform/shopRegistry";
+import {
+  modalBackdropCls,
+  modalBodyCls,
+  modalFooterCls,
+  modalPanelCls,
+} from "../ui/classes";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold";
@@ -57,14 +63,14 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-3 sm:items-center">
+    <div className={modalBackdropCls}>
       <section
         role="dialog"
         aria-modal="true"
         aria-label="দোকান সেটআপ"
-        className="w-full max-w-xl space-y-4 rounded-2xl border border-line bg-card p-5"
+        className={`${modalPanelCls} max-w-xl`}
       >
-        <div>
+        <div className="shrink-0">
           <h2 className="text-2xl font-bold text-ink">
             আসসালামু আলাইকুম! দোকানটা সাজিয়ে নিই
           </h2>
@@ -72,6 +78,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
             তিনটা জিনিস দিলেই শুরু করা যাবে। পরে সেটিংস থেকে বদলানো যাবে।
           </p>
         </div>
+        <div className={modalBodyCls}>
         <label className={labelCls}>
           দোকানের নাম
           <input
@@ -101,7 +108,8 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
             className={inputCls}
           />
         </label>
-        <div className="flex flex-wrap gap-2">
+        </div>
+        <div className={modalFooterCls}>
           <button
             type="button"
             disabled={saving}
@@ -160,14 +168,14 @@ export function OpeningCashPrompt({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-3 sm:items-center">
+    <div className={modalBackdropCls}>
       <section
         role="dialog"
         aria-modal="true"
         aria-label="আজকের শুরুর ক্যাশ"
-        className="w-full max-w-xl space-y-4 rounded-2xl border border-line bg-card p-5"
+        className={`${modalPanelCls} max-w-xl`}
       >
-        <div>
+        <div className="shrink-0">
           <h2 className="text-2xl font-bold text-ink">
             আজ ড্রয়ারে কত টাকা দিয়ে শুরু করছেন?
           </h2>
@@ -176,6 +184,7 @@ export function OpeningCashPrompt({
             এটা আর লাগবে না।
           </p>
         </div>
+        <div className={modalBodyCls}>
         <label className={labelCls}>
           শুরুর ক্যাশ (টাকা)
           <input
@@ -187,7 +196,8 @@ export function OpeningCashPrompt({
             autoFocus
           />
         </label>
-        <div className="flex flex-wrap gap-2">
+        </div>
+        <div className={modalFooterCls}>
           <button
             type="button"
             disabled={saving}

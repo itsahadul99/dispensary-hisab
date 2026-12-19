@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { modalBackdropCls, modalBodyCls, modalFooterCls, modalPanelCls } from "./classes";
 
 /**
  * In-app confirm dialog. Replaces the browser's confirm() box, which looks
@@ -62,7 +63,7 @@ export function DialogHost() {
   if (!pending) return null;
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-3 sm:items-center"
+      className={`${modalBackdropCls} z-[60]`}
       onClick={() => close(false)}
     >
       <div
@@ -70,15 +71,15 @@ export function DialogHost() {
         aria-modal="true"
         aria-labelledby="dlg-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-card p-5 shadow-xl"
+        className={`${modalPanelCls} max-w-md`}
       >
-        <h2 id="dlg-title" className="text-2xl font-bold text-ink">
+        <h2 id="dlg-title" className="shrink-0 text-2xl font-bold text-ink">
           {pending.title}
         </h2>
         {pending.message ? (
-          <p className="whitespace-pre-line text-lg text-ink2">{pending.message}</p>
+          <div className={modalBodyCls}><p className="whitespace-pre-line text-lg text-ink2">{pending.message}</p></div>
         ) : null}
-        <div className="grid grid-cols-2 gap-3">
+        <div className={`${modalFooterCls} grid grid-cols-2 gap-3`}>
           <button
             ref={cancelRef}
             type="button"

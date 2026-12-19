@@ -10,6 +10,12 @@ import {
 } from "../platform/shopRegistry";
 import { confirmDialog } from "../ui/dialogs";
 import { toast } from "../ui/toast";
+import {
+  modalBackdropCls,
+  modalBodyCls,
+  modalFooterCls,
+  modalPanelCls,
+} from "../ui/classes";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold";
@@ -63,14 +69,14 @@ export function ShopSwitcher({
   }
 
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2">
-      <label className="flex items-center gap-1">
-        <Store className="hidden h-5 w-5 text-ink2 sm:block" aria-hidden="true" />
+    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none sm:gap-2">
+      <label className="flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
+        <Store className="hidden h-5 w-5 shrink-0 text-ink2 sm:block" aria-hidden="true" />
         <select
           aria-label="দোকান বেছে নিন"
           value={current.id}
           onChange={(e) => void onSwitch(e.target.value)}
-          className="min-h-12 max-w-[9.5rem] rounded-xl border border-line bg-card px-2 text-base font-bold text-ink sm:max-w-[13rem]"
+          className="min-h-12 w-full min-w-0 truncate rounded-xl border border-line bg-card px-2 text-base font-bold text-ink sm:w-auto sm:max-w-[13rem]"
         >
           {registry.shops.map((shop) => (
             <option key={shop.id} value={shop.id}>
@@ -84,7 +90,7 @@ export function ShopSwitcher({
         aria-label="নতুন দোকান খুলুন"
         title="নতুন দোকান খুলুন"
         onClick={() => setCreating(true)}
-        className="flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-line bg-card text-ink"
+        className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink"
       >
         <Plus className="h-6 w-6" aria-hidden="true" />
       </button>
@@ -93,20 +99,21 @@ export function ShopSwitcher({
         aria-label="লক করুন"
         title="লক করুন / Logout"
         onClick={() => void lockNow()}
-        className="flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-line bg-card text-ink"
+        className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink"
       >
         <Lock className="h-6 w-6" aria-hidden="true" />
       </button>
 
       {creating ? (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-3 sm:items-center">
+        <div className={modalBackdropCls} onClick={() => setCreating(false)}>
           <section
             role="dialog"
             aria-modal="true"
             aria-label="নতুন দোকান"
-            className="w-full max-w-xl space-y-4 rounded-2xl border border-line bg-card p-5"
+            onClick={(e) => e.stopPropagation()}
+            className={`${modalPanelCls} max-w-xl`}
           >
-            <div>
+            <div className="shrink-0">
               <h2 className="text-2xl font-bold text-ink">নতুন দোকান খুলুন</h2>
               <p className="mt-1 text-base text-ink2">
                 নতুন দোকানের হিসাব একদম আলাদা থাকবে — আগের দোকানের ওষুধ,
@@ -114,6 +121,7 @@ export function ShopSwitcher({
                 দোকান বদলাতে পারবেন।
               </p>
             </div>
+            <div className={modalBodyCls}>
             <label className="block text-base font-bold text-ink2">
               দোকানের নাম
               <input
@@ -133,7 +141,8 @@ export function ShopSwitcher({
                 className={inputCls}
               />
             </label>
-            <div className="flex flex-wrap gap-2">
+            </div>
+            <div className={modalFooterCls}>
               <button
                 type="button"
                 onClick={() => void createShop()}

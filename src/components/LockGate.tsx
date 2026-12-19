@@ -212,7 +212,7 @@ function RecoverScreen({
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="দোকানের নাম"
-        className="rounded-xl border border-line bg-card px-4"
+        className="min-h-14 rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold"
       />
       {error ? (
         <p role="alert" className="text-lg font-semibold text-dangerink">
