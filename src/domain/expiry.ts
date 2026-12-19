@@ -131,3 +131,62 @@ export function productExpiredBadge(
   if (expired.length === 0) return null;
   return expired.length === stocked.length ? 'expired_only' : 'has_expired';
 }
+
+export type ProductSaleBlock = 'expired_only' | 'quarantine_only' | 'no_stock' | null;
+
+export interface ProductStockSummary {
+  /** Base units that can actually be sold (active, known unexpired expiry). */
+  sellableBaseUnits: number;
+  looseSellableBaseUnits: number;
+  expiredBaseUnits: number;
+  quarantinedBaseUnits: number;
+  block: ProductSaleBlock;
+}
+
+/**
+ * One truth for Sale/Stock: expired and unknown-expiry (quarantined) stock
+ * is never counted as sellable, and a product with only such stock is
+ * blocked with a specific reason instead of silently adding a ৳0 cart line.
+ */
+export function summarizeProductStock(
+  batches: readonly {
+    expiryYearMonth: string;
+    quantityBaseUnits: number;
+    looseQuantityBaseUnits: number;
+    status: string;
+  }[],
+  asOfDate: Date = new Date(),
+): ProductStockSummary {
+  let sellable = 0;
+  let loose = 0;
+  let expired = 0;
+  let quarantined = 0;
+  for (const b of batches) {
+    if (b.quantityBaseUnits <= 0) continue;
+    if (b.status === 'finished' || b.status === 'returned') continue;
+    const known = isValidExpiryYearMonth(b.expiryYearMonth);
+    if (b.status === 'quarantined' || !known) {
+      quarantined += b.quantityBaseUnits;
+    } else if (b.status === 'expired' || isBatchExpired(b.expiryYearMonth, asOfDate)) {
+      expired += b.quantityBaseUnits;
+    } else if (b.status === 'active') {
+      sellable += b.quantityBaseUnits;
+      loose += Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits);
+    }
+  }
+  const block: ProductSaleBlock =
+    sellable > 0
+      ? null
+      : expired > 0 && quarantined === 0
+        ? 'expired_only'
+        : quarantined > 0
+          ? 'quarantine_only'
+          : 'no_stock';
+  return {
+    sellableBaseUnits: sellable,
+    looseSellableBaseUnits: loose,
+    expiredBaseUnits: expired,
+    quarantinedBaseUnits: quarantined,
+    block,
+  };
+}

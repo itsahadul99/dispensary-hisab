@@ -85,10 +85,19 @@ export function paisaToTakaString(paisa: number): string {
 }
 
 /**
- * Formats integer paisa with Taka symbol for display.
+ * Formats integer paisa with Taka symbol for display: thousands separators,
+ * paisa decimals only when non-zero, minus before the symbol.
+ * 18600 -> "৳186", 188000 -> "৳1,880", 182 -> "৳1.82", -116582 -> "-৳1,165.82".
  */
 export function formatTaka(paisa: number): string {
-  return `৳ ${paisaToTakaString(paisa)}`;
+  assertIntegerPaisa(paisa, 'formatTaka');
+  const sign = paisa < 0 ? '-' : '';
+  const abs = Math.abs(paisa);
+  const whole = Math.floor(abs / 100).toLocaleString('en-IN');
+  const rem = abs % 100;
+  return rem === 0
+    ? `${sign}৳${whole}`
+    : `${sign}৳${whole}.${rem.toString().padStart(2, '0')}`;
 }
 
 /**

@@ -125,14 +125,19 @@ function pwaPrecachePlugin(): Plugin {
       const files = Object.keys(bundle)
         .filter((name) => !name.endsWith('.woff'))
         .map((name) => '/' + name);
-      files.push('/icons/icon.svg', '/manifest.webmanifest');
+      files.push('/index.html', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/manifest.webmanifest');
       const unique = [...new Set(files)].sort();
-      buildId = createHash('sha256').update(unique.join('|')).digest('hex').slice(0, 10);
-      for (const [name, item] of Object.entries(bundle)) {
-        if (name.endsWith('.js') && item.type === 'chunk') {
-          buildId = createHash('sha256').update(buildId + item.code.length).digest('hex').slice(0, 10);
-        }
+      // Hash file CONTENTS (not just names/lengths) so any code change,
+      // even same-length, produces a new build id and browsers pick up
+      // the update instead of serving a stale shell.
+      const hash = createHash('sha256').update(unique.join('|'));
+      for (const [name, item] of Object.entries(bundle).sort(([a], [b]) => a.localeCompare(b))) {
+        hash.update(name);
+        if (item.type === 'chunk') hash.update(item.code);
+        else if (typeof item.source === 'string') hash.update(item.source);
+        else hash.update(Buffer.from(item.source));
       }
+      buildId = hash.digest('hex').slice(0, 10);
       this.emitFile({
         type: 'asset',
         fileName: 'precache-manifest.json',

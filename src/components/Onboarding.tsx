@@ -13,6 +13,7 @@ import {
   modalFooterCls,
   modalPanelCls,
 } from "../ui/classes";
+import { useEscape } from "../ui/useEscape";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg font-semibold";
@@ -33,6 +34,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   );
   const [openingCash, setOpeningCash] = useState("");
   const [saving, setSaving] = useState(false);
+  useEscape(true, () => void finish(false));
 
   async function finish(save: boolean) {
     if (saving) return;
@@ -70,10 +72,13 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
         aria-label="দোকান সেটআপ"
         className={`${modalPanelCls} max-w-xl`}
       >
-        <div className="shrink-0">
+        <div className="flex shrink-0 items-start justify-between gap-3">
           <h2 className="text-2xl font-bold text-ink">
             আসসালামু আলাইকুম! দোকানটা সাজিয়ে নিই
           </h2>
+          <button type="button" aria-label="বন্ধ করুন" disabled={saving} onClick={() => void finish(false)} className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-xl border-2 border-line text-xl font-bold">×</button>
+        </div>
+        <div className="shrink-0">
           <p className="mt-1 text-base text-ink2">
             তিনটা জিনিস দিলেই শুরু করা যাবে। পরে সেটিংস থেকে বদলানো যাবে।
           </p>
@@ -142,6 +147,7 @@ export function OpeningCashPrompt({
 }) {
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
+  useEscape(true, () => void skip());
 
   async function save() {
     if (saving) return;
@@ -175,10 +181,13 @@ export function OpeningCashPrompt({
         aria-label="আজকের শুরুর ক্যাশ"
         className={`${modalPanelCls} max-w-xl`}
       >
-        <div className="shrink-0">
+        <div className="flex shrink-0 items-start justify-between gap-3">
           <h2 className="text-2xl font-bold text-ink">
             আজ ড্রয়ারে কত টাকা দিয়ে শুরু করছেন?
           </h2>
+          <button type="button" aria-label="বন্ধ করুন" disabled={saving} onClick={() => void skip()} className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-xl border-2 border-line text-xl font-bold">×</button>
+        </div>
+        <div className="shrink-0">
           <p className="mt-1 text-base text-ink2">
             শুরুর টাকা দিলে দিন শেষে হিসাব মিলবে। আগের দিনের শেষ ক্যাশ থাকলে
             এটা আর লাগবে না।

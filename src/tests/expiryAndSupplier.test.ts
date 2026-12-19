@@ -69,6 +69,6 @@ describe('Expiry, Units & Supplier Due Domain Math', () => {
     const display = formatStockDisplay(22, 12, 10, 'piece');
     expect(display.sealedStrips).toBe(1);
     expect(display.looseUnits).toBe(12);
-    expect(display.label).toBe('1 strip + 12 piece');
+    expect(display.label).toBe('1 স্ট্রিপ + 12 পিস');
   });
 });

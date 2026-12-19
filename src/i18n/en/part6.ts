@@ -51,8 +51,6 @@ export const PART6: Dictionary = {
   "সব মুছে ফেলুন": "Delete everything",
   "সব দোকান ও পিনসহ সব মুছুন": "Delete all shops and the PIN",
   "সব দোকানের সব ডাটা মুছবেন?": "Delete all data of all shops?",
-  "এই ফোনের সব দোকান, সব হিসাব আর পিন লক মুছে যাবে। অ্যাপ একদম নতুনের মতো হবে। ব্যাকআপ না থাকলে কিছুই ফিরে পাওয়া যাবে না।":
-    "All shops, all accounts and the PIN lock on this phone will be deleted. The app will be like new. Without a backup nothing can be recovered.",
   "হ্যাঁ, সব মুছতে চাই": "Yes, delete everything",
   "সব দোকানের সব ডাটা এখনই মুছে যাবে।":
     "All data of all shops will be deleted now.",

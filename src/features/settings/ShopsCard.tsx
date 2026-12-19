@@ -14,7 +14,7 @@ import {
 import { confirmDialog } from "../../ui/dialogs";
 
 const btnCls =
-  "min-h-12 rounded-xl px-5 font-bold transition-colors active:scale-[0.98] disabled:opacity-40";
+  "min-h-12 rounded-xl px-5 font-bold transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0";
 
 /**
  * Shop management: switch, rename, delete (double confirm + type the
@@ -25,6 +25,8 @@ export function ShopsCard() {
   const [renameDraft, setRenameDraft] = useState<Record<string, string>>({});
   const [deleteTyped, setDeleteTyped] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [resetTyped, setResetTyped] = useState("");
+  const [resetAllTyped, setResetAllTyped] = useState("");
   const current = activeShop(registry);
 
   async function doSwitch(shop: ShopEntry) {
@@ -48,7 +50,7 @@ export function ShopsCard() {
 
   async function doDelete(shop: ShopEntry) {
     const typed = (deleteTyped[shop.id] ?? "").trim();
-    if (typed !== shop.name) return;
+    if (typed !== (shop.name || "দোকান মুছুন")) return;
     const first = await confirmDialog({
       title: `"${shop.name}" দোকান মুছবেন?`,
       message:
@@ -77,6 +79,7 @@ export function ShopsCard() {
 
   async function resetThisShop() {
     const name = current.name || "এই দোকান";
+    if (current.name && resetTyped.trim() !== current.name) return;
     const first = await confirmDialog({
       title: "সব ডাটা মুছে নতুন করে শুরু করবেন?",
       message: `"${name}" এর সব ওষুধ, স্টক, বিক্রি, কেনা, সরবরাহকারী বাকি আর ক্যাশ হিসাব মুছে যাবে। অন্য দোকানের ডাটা থাকবে। ব্যাকআপ না থাকলে ফিরে পাওয়া যাবে না।`,
@@ -92,15 +95,26 @@ export function ShopsCard() {
     });
     if (!second) return;
     setBusy(true);
-    await resetCurrentShopData();
+    try {
+      await resetCurrentShopData();
+    } catch {
+      setBusy(false);
+      await confirmDialog({
+        title: "রিসেট হয়নি",
+        message: "কিছু একটা সমস্যা হয়েছে — ডাটা আগের মতোই আছে। আবার চেষ্টা করুন।",
+        confirmLabel: "ঠিক আছে",
+      });
+      return;
+    }
     window.location.reload();
   }
 
   async function resetEverything() {
+    if (resetAllTyped.trim() !== "সব মুছুন") return;
     const first = await confirmDialog({
       title: "সব দোকানের সব ডাটা মুছবেন?",
       message:
-        "এই ফোনের সব দোকান, সব হিসাব আর পিন লক মুছে যাবে। অ্যাপ একদম নতুনের মতো হবে। ব্যাকআপ না থাকলে কিছুই ফিরে পাওয়া যাবে না।",
+        "এই ডিভাইসের সব দোকান, সব হিসাব আর পিন লক মুছে যাবে। অ্যাপ একদম নতুনের মতো হবে। ব্যাকআপ না থাকলে কিছুই ফিরে পাওয়া যাবে না।",
       confirmLabel: "হ্যাঁ, সব মুছতে চাই",
       tone: "danger",
     });
@@ -113,7 +127,17 @@ export function ShopsCard() {
     });
     if (!second) return;
     setBusy(true);
-    await resetAllShopsData();
+    try {
+      await resetAllShopsData();
+    } catch {
+      setBusy(false);
+      await confirmDialog({
+        title: "রিসেট হয়নি",
+        message: "কিছু একটা সমস্যা হয়েছে — আবার চেষ্টা করুন।",
+        confirmLabel: "ঠিক আছে",
+      });
+      return;
+    }
     if (isPinEnabled()) clearPin();
     sessionStorage.removeItem("hisab.unlocked");
     window.location.reload();
@@ -186,15 +210,15 @@ export function ShopsCard() {
                         [shop.id]: e.target.value,
                       }))
                     }
-                    placeholder={`মুছতে লিখুন: ${shop.name}`}
+                    placeholder={`মুছতে লিখুন: ${shop.name || "দোকান মুছুন"}`}
                     className="min-h-12 flex-1 rounded-xl border border-line bg-card px-3 text-base"
                   />
                   <button
                     type="button"
                     disabled={
                       busy ||
-                      (deleteTyped[shop.id] ?? "").trim() !== shop.name ||
-                      !shop.name
+                      (deleteTyped[shop.id] ?? "").trim() !==
+                      (shop.name || "দোকান মুছুন")
                     }
                     onClick={() => void doDelete(shop)}
                     className={`${btnCls} bg-red-700 text-white`}
@@ -214,23 +238,41 @@ export function ShopsCard() {
           ডেমো মুছলে শুধু নমুনা ডাটা যায়। নিচের বাটনে এই দোকানের আসল সব
           ডাটা মুছে একদম নতুন করে শুরু হবে।
         </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void resetThisShop()}
-            className={`${btnCls} bg-red-700 text-white`}
-          >
-            সব ডাটা মুছে নতুন করে শুরু করুন
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void resetEverything()}
-            className={`${btnCls} border-2 border-red-700 bg-card text-red-700`}
-          >
-            সব দোকান ও পিনসহ সব মুছুন
-          </button>
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <input
+              aria-label="রিসেট করতে দোকানের নাম লিখুন"
+              value={resetTyped}
+              onChange={(e) => setResetTyped(e.target.value)}
+              placeholder={`রিসেট করতে দোকানের নাম লিখুন: ${current.name || "দোকানের নাম"}`}
+              className="min-h-12 flex-1 rounded-xl border border-line bg-card px-3 text-base"
+            />
+            <button
+              type="button"
+              disabled={busy || (Boolean(current.name) && resetTyped.trim() !== current.name)}
+              onClick={() => void resetThisShop()}
+              className={`${btnCls} bg-red-700 text-white`}
+            >
+              সব ডাটা মুছে নতুন করে শুরু করুন
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              aria-label="সব মুছতে নিশ্চিতকরণ লিখুন"
+              value={resetAllTyped}
+              onChange={(e) => setResetAllTyped(e.target.value)}
+              placeholder="সব মুছতে লিখুন: সব মুছুন"
+              className="min-h-12 flex-1 rounded-xl border border-line bg-card px-3 text-base"
+            />
+            <button
+              type="button"
+              disabled={busy || resetAllTyped.trim() !== "সব মুছুন"}
+              onClick={() => void resetEverything()}
+              className={`${btnCls} border-2 border-red-700 bg-card text-red-700`}
+            >
+              সব দোকান ও পিনসহ সব মুছুন
+            </button>
+          </div>
         </div>
       </div>
     </div>

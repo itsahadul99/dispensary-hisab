@@ -1,6 +1,9 @@
 import { toast } from "../../ui/toast";
+import { useEscape } from "../../ui/useEscape";
 import { confirmDialog } from "../../ui/dialogs";
-import { productExpiredBadge } from "../../domain/expiry";
+import { productExpiredBadge, summarizeProductStock } from "../../domain/expiry";
+import { confirmCashGate } from "../../ui/cashGate";
+import { calculatePiecePricePaisa } from "../../domain/money";
 import { tr } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { setDirty } from "../../app/dirtyGuard";
@@ -32,6 +35,8 @@ import {
   previewCart,
   saleConfirmationReasons,
   cartLinesFromSaleItems,
+  estimateCartLinePaisa,
+  shortCartLines,
   type CartLine,
 } from "../../domain/saleCart";
 import { searchProducts } from "../../domain/search";
@@ -82,6 +87,8 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
   const [heldBillId, setHeldBillId] = useState<string | null>(null);
   const [showReturn, setShowReturn] = useState(false);
+  const [showReceipt, setShowReceipt] = useState(false);
+  useEscape(showReceipt, () => setShowReceipt(false));
 
   useEffect(() => {
     setDirty("sale", lines.length > 0);
@@ -107,24 +114,29 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
 
   const products = data?.products ?? [];
   const batches = data?.batches ?? [];
+  // Sellable stock only: expired / unknown-expiry (quarantined) batches are
+  // never counted here, so search never promises stock that cannot be sold.
+  const stockSummaryByProduct = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof summarizeProductStock>>();
+    for (const product of products)
+      map.set(
+        product.id,
+        summarizeProductStock(batches.filter((b) => b.productId === product.id)),
+      );
+    return map;
+  }, [products, batches]);
   const stockByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const b of batches)
-      if (b.status === "active")
-        map.set(b.productId, (map.get(b.productId) ?? 0) + b.quantityBaseUnits);
+    for (const [id, sum] of stockSummaryByProduct)
+      map.set(id, sum.sellableBaseUnits);
     return map;
-  }, [batches]);
+  }, [stockSummaryByProduct]);
   const looseByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const b of batches)
-      if (b.status === "active")
-        map.set(
-          b.productId,
-          (map.get(b.productId) ?? 0) +
-            Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits),
-        );
+    for (const [id, sum] of stockSummaryByProduct)
+      map.set(id, sum.looseSellableBaseUnits);
     return map;
-  }, [batches]);
+  }, [stockSummaryByProduct]);
 
   const expiredBadgeByProduct = useMemo(() => {
     const map = new Map<string, ReturnType<typeof productExpiredBadge>>();
@@ -230,6 +242,17 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   }
 
   function addProduct(product: Product) {
+    const summary = stockSummaryByProduct.get(product.id);
+    if (summary && summary.block) {
+      setErrorText(
+        summary.block === "expired_only"
+          ? "মেয়াদ শেষ, বিক্রি হবে না — স্টক থেকে কোয়ারেন্টিনে পাঠান"
+          : summary.block === "quarantine_only"
+            ? "মেয়াদ জানা নেই (কোয়ারেন্টিন) — স্টক স্ক্রিনে মেয়াদ ঠিক করলে বিক্রি করা যাবে"
+            : "স্টক নাই — আগে কেনা/শুরুর স্টক দিন",
+      );
+      return;
+    }
     setAllowInsufficient(false);
     const unit: SaleUnit = product.piecesPerStrip > 1 ? "piece" : "base_unit";
     setLines((prev) => {
@@ -257,15 +280,23 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
 
   async function handleDone() {
     if (!canDone || saving || !plan) return;
+    if (!(await confirmCashGate({}))) return;
     const confirmReasons = saleConfirmationReasons(plan);
     if (confirmReasons.length > 0) {
       const parts: string[] = [];
-      if (confirmReasons.includes("over_stock"))
+      if (confirmReasons.includes("over_stock")) {
+        const short = shortCartLines(products, batches, lines)
+          .map(
+            (l) =>
+              `${l.productName}: বিক্রি ${l.requestedBaseUnits} পিস, স্টক ${l.availableBaseUnits} পিস`,
+          )
+          .join("\n");
         parts.push(
           tr(
             `স্টকের চেয়ে বেশি বিক্রি হচ্ছে। মোট বিল ${formatTaka(plan.totalPaisa)}। পরিমাণ ঠিক আছে তো?`,
-          ),
+          ) + (short ? `\n${short}` : ""),
         );
+      }
       if (confirmReasons.includes("high_discount"))
         parts.push(
           tr(
@@ -353,6 +384,18 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   async function handleUndoLast() {
     const last = data?.last;
     if (!last || saving) return;
+    if (
+      !(await confirmCashGate({ cashOutPaisa: last.sale.cashReceivedPaisa }))
+    )
+      return;
+    const ok = await confirmDialog({
+      title: "শেষ বিক্রি বাতিল করবেন?",
+      message: `মোট ${formatTaka(last.sale.totalPaisa)} — স্টক ও টাকা ফিরে যাবে।`,
+      confirmLabel: "হ্যাঁ, বাতিল করুন",
+      cancelLabel: "না, ফিরে যাই",
+      tone: "danger",
+    });
+    if (!ok) return;
     setSaving(true);
     try {
       await undoSale(last.sale.id);
@@ -368,11 +411,33 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   function handleEditLast() {
     const last = data?.last;
     if (!last) return;
+    if (last.hasReturns) {
+      setErrorText(
+        "এই বিক্রি থেকে ফেরত নেওয়া হয়েছে, তাই বাতিল/সংশোধন করা যাবে না",
+      );
+      return;
+    }
     setLines(cartLinesFromSaleItems(last.items, products));
     setEditingSaleId(last.sale.id);
     setHeldBillId(null);
     setSaleAttemptId(newId("sale"));
     setGaveText("");
+    // Restore the original discount/rounding/baki so saving the edit does
+    // not silently raise the bill.
+    if (last.sale.discountPaisa > 0) {
+      setDiscountMode("taka");
+      setDiscountText(String(last.sale.discountPaisa / 100));
+    } else setDiscountText("");
+    setRoundingMode(
+      last.sale.roundingAdjustmentPaisa > 0
+        ? "round_up"
+        : last.sale.roundingAdjustmentPaisa < 0
+          ? "round_down"
+          : "exact",
+    );
+    setShowBaki(Boolean(last.sale.bakiName));
+    setBakiName(last.sale.bakiName ?? "");
+    setPrescriptionRef(last.sale.prescriptionReference ?? "");
     setMessage(
       "শেষ বিক্রি এডিট হচ্ছে — বিক্রি শেষ দিলে পুরনোটা বাতিল হয়ে নতুনটা সেভ হবে",
     );
@@ -402,7 +467,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   }, [lines.length]);
 
   return (
-    <div className={`space-y-4 ${lines.length > 0 ? "pb-28 lg:pb-0" : ""}`}>
+    <div className={`space-y-4 ${lines.length > 0 ? "pb-44 lg:pb-0" : ""}`}>
       <ScreenHeader
         title="বিক্রি"
         subtitle="নগদ বিক্রি • পিস / স্ট্রিপ / বক্স"
@@ -453,6 +518,13 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                   <span className="ml-2 rounded bg-dangerink px-2 py-0.5 text-base font-bold text-white">
                     মেয়াদ শেষ
                   </span>
+                ) : (stockSummaryByProduct.get(p.id)?.quarantinedBaseUnits ??
+                    0) > 0 &&
+                  (stockSummaryByProduct.get(p.id)?.sellableBaseUnits ?? 0) ===
+                    0 ? (
+                  <span className="ml-2 rounded bg-warnbg px-2 py-0.5 text-base font-bold text-warnink">
+                    কোয়ারেন্টিন
+                  </span>
                 ) : null}
               </button>
             ))}
@@ -497,6 +569,15 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                         : "কিছু স্টকের মেয়াদ শেষ"}
                     </span>
                   ) : null}
+                  {(stockSummaryByProduct.get(p.id)?.quarantinedBaseUnits ??
+                    0) > 0 ? (
+                    <span className="ml-2 rounded bg-warnbg px-2 py-0.5 text-base font-bold text-warnink">
+                      {(stockSummaryByProduct.get(p.id)?.sellableBaseUnits ??
+                        0) > 0
+                        ? "কিছু স্টক কোয়ারেন্টিনে (মেয়াদ জানা নেই)"
+                        : "কোয়ারেন্টিন — মেয়াদ জানা নেই, বিক্রি হবে না"}
+                    </span>
+                  ) : null}
                   <span className="block text-base text-ink2">
                     {p.genericName} • {p.company}
                   </span>
@@ -508,6 +589,11 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                     )}
                     {p.piecesPerStrip > 1 ? "/স্ট্রিপ" : ""}
                   </span>
+                  {p.piecesPerStrip > 1 ? (
+                    <span className="block text-base text-ink2 tabular-nums">
+                      পিস {formatTaka(calculatePiecePricePaisa(p.defaultMrpPerStripPaisa, p.defaultMrpPerBaseUnitPaisa, p.piecesPerStrip))}
+                    </span>
+                  ) : null}
                   <span
                     className={`text-base font-bold tabular-nums ${stock > 0 ? "text-ink2" : "text-dangerink"}`}
                   >
@@ -518,7 +604,13 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                           p.piecesPerStrip,
                           p.baseUnit,
                         ).label
-                      : "স্টক নাই"}
+                      : stockSummaryByProduct.get(p.id)?.block ===
+                          "expired_only"
+                        ? "মেয়াদ শেষ"
+                        : stockSummaryByProduct.get(p.id)?.block ===
+                            "quarantine_only"
+                          ? "কোয়ারেন্টিনে আছে"
+                          : "স্টক নাই"}
                   </span>
                 </span>
               </button>
@@ -583,7 +675,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section
           ref={cartRef}
-          className="scroll-mt-20 space-y-3 rounded-2xl border border-line bg-card p-4 lg:col-span-7"
+          className="scroll-mt-36 space-y-3 sm:scroll-mt-24 rounded-2xl border border-line bg-card p-4 lg:col-span-7"
         >
           <h3 className="text-lg font-bold">
             কার্ট{lines.length > 0 ? ` (${lines.length})` : ""}
@@ -737,7 +829,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                             )
                             .reduce((s, i) => s + i.lineTotalPaisa, 0),
                         )
-                      : "—"}
+                      : formatTaka(estimateCartLinePaisa(p, line))}
                   </p>
                   </div>
                 </div>
@@ -753,22 +845,11 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                 <button
                   type="button"
                   onClick={async () => {
-                    const detail = lines
-                      .map((line) => {
-                        const prod = productById.get(line.productId);
-                        if (!prod) return "";
-                        const stock = stockByProduct.get(prod.id) ?? 0;
-                        const requested =
-                          line.unit === "strip"
-                            ? line.quantity * prod.piecesPerStrip
-                            : line.unit === "box"
-                              ? line.quantity *
-                                prod.piecesPerStrip *
-                                prod.stripsPerBox
-                              : line.quantity;
-                        return `${prod.brandName} ${prod.strength}: ${tr("বিক্রি")} ${requested} ${tr("পিস")}, ${tr("স্টক")} ${stock} ${tr("পিস")}`;
-                      })
-                      .filter(Boolean)
+                    const detail = shortCartLines(products, batches, lines)
+                      .map(
+                        (l) =>
+                          `${l.productName}: ${tr("বিক্রি")} ${l.requestedBaseUnits} ${tr("পিস")}, ${tr("স্টক")} ${l.availableBaseUnits} ${tr("পিস")}`,
+                      )
                       .join("\n");
                     const ok = await confirmDialog({
                       title: "স্টকের চেয়ে বেশি বিক্রি?",
@@ -839,26 +920,31 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
               <button
                 type="button"
                 onClick={handleEditLast}
-                disabled={saving}
-                className={`${chipCls} border-line bg-card`}
+                disabled={saving || data.last.hasReturns}
+                className={`${chipCls} border-line bg-card disabled:opacity-40`}
               >
                 শেষ বিক্রি এডিট
               </button>
               <button
                 type="button"
                 onClick={() => void handleUndoLast()}
-                disabled={saving}
-                className={`${chipCls} flex items-center gap-1 border-line bg-card text-dangerink`}
+                disabled={saving || data.last.hasReturns}
+                className={`${chipCls} flex items-center gap-1 border-line bg-card text-dangerink disabled:opacity-40`}
               >
                 <RotateCcw className="h-4 w-4" /> শেষ বিক্রি বাতিল
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => setShowReceipt(true)}
                 className={`${chipCls} flex items-center gap-1 border-line bg-card`}
               >
-                <Printer className="h-4 w-4" /> রসিদ প্রিন্ট
+                <Printer className="h-4 w-4" /> রসিদ দেখুন / প্রিন্ট
               </button>
+              {data.last.hasReturns ? (
+                <span className="text-base font-bold text-warnink">
+                  ফেরত নেওয়া হয়েছে — এডিট/বাতিল করা যাবে না
+                </span>
+              ) : null}
             </div>
           ) : null}
 
@@ -1063,7 +1149,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
         </section>
       </div>
       {lines.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-[calc(4.5rem+1px)] z-20 border-t-2 border-accent bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t-2 border-accent bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-base font-semibold text-ink2">
@@ -1087,6 +1173,72 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
               className="min-h-16 shrink-0 rounded-2xl bg-accent px-6 text-xl font-bold text-white active:scale-[0.98] disabled:opacity-40"
             >
               {saving ? "সেভ হচ্ছে…" : "বিক্রি শেষ"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {showReceipt && data?.last ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center"
+          onClick={() => setShowReceipt(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="রসিদ"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-card p-5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xl font-bold">রসিদ</h3>
+              <button
+                type="button"
+                aria-label="বন্ধ করুন"
+                onClick={() => setShowReceipt(false)}
+                className="grid min-h-12 min-w-12 place-items-center rounded-xl border-2 border-line text-xl font-bold"
+              >
+                ×
+              </button>
+            </div>
+            <div className="space-y-1 text-lg tabular-nums">
+              {data.last.items.map((item) => (
+                <div key={item.id} className="flex flex-wrap justify-between gap-2">
+                  <span>
+                    {item.productNameSnapshot} × {item.quantityBaseUnits}
+                  </span>
+                  <span className="font-bold">{formatTaka(item.lineTotalPaisa)}</span>
+                </div>
+              ))}
+              {data.last.sale.discountPaisa > 0 ? (
+                <div className="flex justify-between gap-2">
+                  <span>ছাড়</span>
+                  <span>−{formatTaka(data.last.sale.discountPaisa)}</span>
+                </div>
+              ) : null}
+              <div className="flex justify-between gap-2 border-t-2 border-line pt-2 text-xl font-bold">
+                <span>মোট</span>
+                <span>{formatTaka(data.last.sale.totalPaisa)}</span>
+              </div>
+              {data.last.sale.changePaisa > 0 ? (
+                <div className="flex justify-between gap-2">
+                  <span>ফেরত</span>
+                  <span>{formatTaka(data.last.sale.changePaisa)}</span>
+                </div>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="min-h-14 rounded-xl bg-accent text-lg font-bold text-white"
+            >
+              প্রিন্ট করুন
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowReceipt(false)}
+              className="min-h-14 rounded-xl border-2 border-line bg-card text-lg font-bold"
+            >
+              বন্ধ করুন
             </button>
           </div>
         </div>

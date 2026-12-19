@@ -64,9 +64,22 @@ export function createTranslator(dictionary: Dictionary) {
     let out: string = text;
     if (core) {
       const direct = exact.get(core);
+      const numericUnit = /^(\d+) (.+)$/.exec(core);
+      const unitEn =
+        direct === undefined && numericUnit
+          ? exact.get(numericUnit[2])
+          : undefined;
       if (direct !== undefined) {
         out = lead + direct + trail;
-      } else if (depth < 3) {
+      } else if (unitEn !== undefined && numericUnit) {
+        out = lead + `${numericUnit[1]} ${unitEn}` + trail;
+      } else if (depth < 3 && core.includes(" + ")) {
+        const parts = core.split(" + ").map((part) => translate(part, depth + 1));
+        if (parts.every((part) => !BANGLA_RE.test(part))) {
+          out = lead + parts.join(" + ") + trail;
+        }
+      }
+      if (out === text && core && depth < 3) {
         for (const pattern of patterns) {
           const match = pattern.regex.exec(core);
           if (!match) continue;
@@ -79,6 +92,12 @@ export function createTranslator(dictionary: Dictionary) {
         }
       }
     }
+    // "1 items/batches/strips" -> singular (but not 11/21).
+    out = out.replace(
+      /(^|\s)1 (items|batches|strips|pieces|sales|purchases|suppliers|medicines|boxes|bottles|vials|ampoules|tubes|inhalers|packets|sachets)\b/g,
+      (_m, pre: string, word: string) =>
+        `${pre}1 ${word === "boxes" ? "box" : word.slice(0, -1)}`,
+    );
     if (depth === 0) cache.set(text, out);
     return out;
   }

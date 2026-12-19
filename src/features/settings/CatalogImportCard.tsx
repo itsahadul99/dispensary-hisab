@@ -55,10 +55,10 @@ export function CatalogImportCard() {
     <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
       <h3 className="flex items-center gap-2 text-lg font-bold">
         <FileUp className="h-6 w-6 text-accentdark" aria-hidden="true" />
-        ওষুধের তালিকা CSV থেকে যোগ করুন
+        ওষুধের তালিকা Excel ফাইল থেকে যোগ করুন
       </h3>
       <p className="text-base text-ink2">
-        অনেক ওষুধ একসাথে যোগ করতে। সেভ করার আগে প্রিভিউ দেখাবে। CSV-র দাম শুধু
+        অনেক ওষুধ একসাথে যোগ করতে। সেভ করার আগে প্রিভিউ দেখাবে। ফাইলের দাম শুধু
         আন্দাজ — ব্যাচের গায়ে ছাপা দামই আসল। কলাম: {CATALOG_COLUMNS.join(", ")}
       </p>
       {message ? (
@@ -86,7 +86,7 @@ export function CatalogImportCard() {
           onClick={() => fileRef.current?.click()}
           className={`${btnCls} bg-accent text-white`}
         >
-          CSV ফাইল বেছে নিন
+          তালিকার ফাইল বেছে নিন
         </button>
         <button
           type="button"

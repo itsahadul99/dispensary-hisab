@@ -1,4 +1,5 @@
 import { confirmDialog } from "../../ui/dialogs";
+import { confirmCashGate } from "../../ui/cashGate";
 import { dateLocale } from "../../i18n";
 import { useMemo, useState } from "react";
 import { Undo2 } from "lucide-react";
@@ -67,11 +68,13 @@ export function CustomerReturnPanel({ onClose }: { onClose: () => void }) {
     return defaultRefundPaisa(picked.item, sale.sale, qty);
   }, [picked, sale, validQty, qty]);
 
-  function pickItem(id: string, left: number) {
+  function pickItem(id: string, left: number, soldAs?: string) {
     setItemId(id);
     setQtyText(left > 0 ? "1" : "");
     setRefundText("");
-    setForm("sealed");
+    // Default to how it was sold: loose pieces come back loose, a sealed
+    // strip comes back sealed. Owner can still change it.
+    setForm(soldAs === "piece" ? "loose" : "sealed");
     setCondition("good");
     setErrorText("");
     setMessage("");
@@ -86,6 +89,7 @@ export function CustomerReturnPanel({ onClose }: { onClose: () => void }) {
       condition === "good"
         ? "আবার বিক্রির স্টকে যোগ হবে"
         : "স্টকে ফিরবে না (শুধু রেকর্ড থাকবে)";
+    if (!(await confirmCashGate({ cashOutPaisa: refundPaisa }))) return;
     const ok = await confirmDialog({
       title: "ফেরত নিশ্চিত করবেন?",
       message: `${picked.item.productNameSnapshot} × ${qty}\nগ্রাহককে ফেরত: ${formatTaka(refundPaisa)}\n${lines}`,
@@ -191,7 +195,7 @@ export function CustomerReturnPanel({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   disabled={leftBaseUnits <= 0}
-                  onClick={() => pickItem(item.id, leftBaseUnits)}
+                  onClick={() => pickItem(item.id, leftBaseUnits, item.soldAs)}
                   className={`w-full rounded-xl border px-4 py-3 text-left disabled:opacity-40 ${
                     itemId === item.id
                       ? "border-accent bg-accentsoft"
@@ -289,6 +293,25 @@ export function CustomerReturnPanel({ onClose }: { onClose: () => void }) {
               className="w-full rounded-xl border border-line bg-card px-4 text-xl font-bold"
             />
           </label>
+          {suggested % 100 !== 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-base font-bold text-ink2">
+                পয়সা মেলাতে গোল টাকা দিতে চাইলে:
+              </span>
+              {[Math.floor(suggested / 100), Math.ceil(suggested / 100)]
+                .filter((v, i, a) => a.indexOf(v) === i)
+                .map((taka) => (
+                  <button
+                    key={taka}
+                    type="button"
+                    onClick={() => setRefundText(String(taka))}
+                    className="min-h-12 rounded-xl border-2 border-line bg-card px-4 font-bold tabular-nums"
+                  >
+                    {formatTaka(taka * 100)}
+                  </button>
+                ))}
+            </div>
+          ) : null}
           <label className="block">
             <span className="mb-1 block text-lg font-bold text-ink">নোট (ঐচ্ছিক)</span>
             <input

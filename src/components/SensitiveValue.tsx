@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { getHideSensitive, isPinEnabled } from "../platform/pinStore";
 import { LockScreen } from "./LockGate";
+import { useEscape } from "../ui/useEscape";
 
 /**
  * Hides profit / supplier due behind the PIN when the owner turned that on
@@ -16,6 +17,7 @@ export function SensitiveValue({
   const guarded = isPinEnabled() && getHideSensitive();
   const [revealed, setRevealed] = useState(false);
   const [asking, setAsking] = useState(false);
+  useEscape(asking, () => setAsking(false));
   if (!guarded || revealed) return <>{children}</>;
   return (
     <>

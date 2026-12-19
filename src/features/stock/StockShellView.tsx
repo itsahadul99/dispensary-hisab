@@ -136,7 +136,11 @@ export function StockShellView({
         batchNumber: batchNo,
         totalCostPaisa: totalCost ? takaToPaisa(totalCost) : null,
       });
-      setMessage("শুরুর স্টক সেভ হয়েছে");
+      setMessage(
+        unknownExpiry
+          ? "শুরুর স্টক সেভ হয়েছে — মেয়াদ জানা নেই বলে কোয়ারেন্টিনে আছে, বিক্রি হবে না। স্ট্রিপ দেখে মেয়াদ দিলে বিক্রির স্টকে যাবে।"
+          : "শুরুর স্টক সেভ হয়েছে",
+      );
       setSealed("0");
       setLoose("0");
       setBaseQty("0");
@@ -244,7 +248,7 @@ export function StockShellView({
               ))}
             </select>
           </label>
-          {selected && selected.product.piecesPerStrip > 1 ? (
+          {!selected || selected.product.piecesPerStrip > 1 ? (
             <>
               <label className={labelCls}>
                 সিল করা স্ট্রিপ
@@ -269,7 +273,7 @@ export function StockShellView({
             </>
           ) : (
             <label className={labelCls}>
-              পরিমাণ ({selected?.product.baseUnit ?? "piece"})
+              পরিমাণ ({selected?.product.baseUnit ?? "পিস"})
               <input
                 type="number"
                 min="0"
@@ -280,8 +284,9 @@ export function StockShellView({
             </label>
           )}
           <label className={labelCls}>
-            মেয়াদ (YYYY-MM)
+            মেয়াদ (মাস/বছর)
             <input
+              type="month"
               className={inputCls}
               placeholder="2027-06"
               disabled={unknownExpiry}
@@ -390,7 +395,7 @@ export function StockShellView({
               অন্য নামে খুঁজলে (কমা দিয়ে)
               <input
                 className={inputCls}
-                placeholder="nepa, paracitamol"
+                placeholder="যেমন: napa, paracetamol"
                 value={newAliases}
                 onChange={(e) => setNewAliases(e.target.value)}
               />
@@ -441,7 +446,7 @@ export function StockShellView({
               : ""}
             {f.key === "near_expiry" ? ` (${buckets.within90.length})` : ""}
             {f.key === "expired" ? ` (${buckets.expired.length})` : ""}
-            {f.key === "quarantine" ? ` (${buckets.quarantined.length})` : ""}
+            {f.key === "quarantine" ? ` (${buckets.quarantined.length + buckets.unknownExpiry.filter((e) => !e.isQuarantined).length})` : ""}
           </button>
         ))}
       </div>
@@ -510,8 +515,9 @@ export function StockShellView({
                 {action === "fix_expiry" ? (
                   <div className="mt-3 flex flex-wrap items-end gap-2">
                     <label className={labelCls}>
-                      স্ট্রিপ দেখে মেয়াদ দিন (YYYY-MM)
+                      স্ট্রিপ দেখে মেয়াদ দিন (মাস/বছর)
                       <input
+                        type="month"
                         className={inputCls}
                         placeholder="2027-06"
                         value={fixExpiryByBatch[entry.batch.id] ?? ""}
@@ -562,17 +568,31 @@ export function StockShellView({
           ))}
           {visibleRows && visibleRows.length === 0 ? (
             <div className="rounded-2xl bg-card p-6 text-center">
-              <p className="font-bold">ওষুধ পাওয়া যায়নি</p>
+              <p className="font-bold">
+                {query.trim()
+                  ? "এই নামে ওষুধ পাওয়া যায়নি"
+                  : filter === "low"
+                    ? "স্টক কম এমন ওষুধ নাই"
+                    : "এখনো কোনো ওষুধ যোগ করা হয়নি"}
+              </p>
+              <p className="mt-1 text-base text-ink2">
+                {query.trim()
+                  ? "নাম ঠিক আছে কিনা দেখুন, বা নতুন ওষুধ যোগ করুন।"
+                  : "নতুন ওষুধ যোগ করে শুরুর স্টক দিন।"}
+              </p>
               <button
                 type="button"
                 onClick={() => {
                   setNewName(query.trim());
+                  setShowEntry(true);
                   setShowAdd(true);
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 className="mt-3 min-h-12 rounded-xl bg-accent px-5 font-bold text-white"
               >
-                এই নামে নতুন ওষুধ যোগ করুন
+                {query.trim()
+                  ? "এই নামে নতুন ওষুধ যোগ করুন"
+                  : "নতুন ওষুধ যোগ করুন"}
               </button>
             </div>
           ) : null}

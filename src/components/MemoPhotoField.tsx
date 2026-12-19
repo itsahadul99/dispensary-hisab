@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useEscape } from "../ui/useEscape";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 
 /** Downscale a memo photo so IndexedDB/backup stay small (~1280px JPEG). */
@@ -26,6 +27,7 @@ export function MemoPhotoField({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [full, setFull] = useState(false);
+  useEscape(full, () => setFull(false));
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -43,7 +45,10 @@ export function MemoPhotoField({
   return (
     <div>
       <span className="mb-1 block text-base font-semibold text-ink2">
-        মেমোর ছবি (না থাকলে খালি)
+        মেমোর ছবি (ঐচ্ছিক — না থাকলেও সেভ হবে)
+      </span>
+      <span className="mb-2 block text-base text-ink3">
+        ছবি এই ডিভাইসেই ছোট করে রাখা হয়; পরে সরবরাহকারীর ইতিহাসে দেখা যাবে।
       </span>
       <input
         ref={inputRef}

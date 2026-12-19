@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Collapsible } from "../../ui/Collapsible";
 import { confirmDialog } from "../../ui/dialogs";
+import { confirmCashGate } from "../../ui/cashGate";
 import { toast } from "../../ui/toast";
 import { BackupNudge } from "../../components/BackupNudge";
 import { ScreenHeader } from "../../components/StatusBadge";
@@ -123,6 +124,11 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
     // Correcting today's opening cash is allowed (audited adjustment),
     // never silently: confirm old → new first.
     if (entryKind === "opening_cash" && view?.hasOpeningCash) {
+      const downDelta = Math.max(
+        0,
+        (summary?.openingCashPaisa ?? 0) - takaToPaisa(amount || "0"),
+      );
+      if (!(await confirmCashGate({ cashOutPaisa: downDelta }))) return;
       const ok = await confirmDialog({
         title: "শুরুর ক্যাশ সংশোধন করবেন?",
         message: `আগের শুরুর ক্যাশ ${formatTaka(summary?.openingCashPaisa ?? 0)}, নতুন হবে ${formatTaka(takaToPaisa(amount || "0"))}। পার্থক্যটা সমন্বয় এন্ট্রি হিসেবে থাকবে।`,
@@ -143,11 +149,17 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
       }
       return;
     }
+    const amountPaisa = takaToPaisa(amount || "0");
+    const cashOut =
+      entryKind === "shop_expense" || entryKind === "owner_took_cash"
+        ? amountPaisa
+        : 0;
+    if (!(await confirmCashGate({ cashOutPaisa: cashOut }))) return;
     setSaving(true);
     try {
       await addManualCashEntry({
         kind: entryKind as ManualCashEntryKind,
-        amountPaisa: takaToPaisa(amount || "0"),
+        amountPaisa,
         note: note || null,
         entryId: entryIdRef.current,
       });
@@ -591,7 +603,13 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
                               cancelLabel: "না",
                               tone: "danger",
                             });
-                            if (ok) await voidManualCashEntry(event.id).catch(() => {});
+                            if (
+                              ok &&
+                              (await confirmCashGate({
+                                cashOutPaisa: Math.max(0, event.amountPaisa),
+                              }))
+                            )
+                              await voidManualCashEntry(event.id).catch(() => {});
                           }}
                           className="min-h-12 rounded-xl border border-line bg-card px-3 font-bold text-dangerink"
                         >

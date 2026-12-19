@@ -1,4 +1,4 @@
-import { evaluateExpiry } from "../domain/expiry";
+import { evaluateExpiry, summarizeProductStock } from "../domain/expiry";
 import { searchProducts } from "../domain/search";
 import type { Batch, Product } from "../domain/types";
 import { formatStockDisplay } from "../domain/units";
@@ -15,6 +15,9 @@ export interface StockRow {
   expirySeverity: ReturnType<typeof evaluateExpiry>["severity"] | "unknown";
   isLowStock: boolean;
   stockValueCostPaisa: number;
+  /** Unknown-expiry stock held back from sale (explains a 0 headline). */
+  quarantinedBaseUnits: number;
+  expiredBaseUnits: number;
 }
 
 export async function listStockRows(
@@ -26,13 +29,12 @@ export async function listStockRows(
     database.batches.toArray(),
   ]);
   const stockMap = new Map<string, number>();
-  for (const b of batches) {
-    if (b.status === "active")
-      stockMap.set(
-        b.productId,
-        (stockMap.get(b.productId) ?? 0) + b.quantityBaseUnits,
-      );
-  }
+  for (const product of products)
+    stockMap.set(
+      product.id,
+      summarizeProductStock(batches.filter((b) => b.productId === product.id))
+        .sellableBaseUnits,
+    );
   const ordered = searchProducts(products, query, stockMap, 500);
   return ordered.map((product) => {
     const own = batches
@@ -42,12 +44,15 @@ export async function listStockRows(
           b.expiryYearMonth || "9999-12",
         ),
       );
-    const active = own.filter((b) => b.status === "active");
-    const total = active.reduce((s, b) => s + b.quantityBaseUnits, 0);
-    const loose = active.reduce(
-      (s, b) => s + Math.min(b.looseQuantityBaseUnits, b.quantityBaseUnits),
-      0,
+    const summary = summarizeProductStock(own);
+    const active = own.filter(
+      (b) =>
+        b.status === "active" &&
+        b.expiryYearMonth &&
+        evaluateExpiry(b.expiryYearMonth).severity !== "expired",
     );
+    const total = summary.sellableBaseUnits;
+    const loose = summary.looseSellableBaseUnits;
     const nearest =
       active.find((b) => b.expiryYearMonth)?.expiryYearMonth ?? null;
     return {
@@ -64,6 +69,8 @@ export async function listStockRows(
       nearestExpiry: nearest,
       expirySeverity: nearest ? evaluateExpiry(nearest).severity : "unknown",
       isLowStock: total <= product.lowStockThresholdBaseUnits,
+      quarantinedBaseUnits: summary.quarantinedBaseUnits,
+      expiredBaseUnits: summary.expiredBaseUnits,
       stockValueCostPaisa: active.reduce(
         (s, b) =>
           s +
@@ -248,6 +255,7 @@ export async function getHomeCounts(database: DispensaryDb = db) {
     );
   }
   const dueBalances = [...balanceBySupplier.values()].filter((b) => b > 0);
+  const advanceBalances = [...balanceBySupplier.values()].filter((b) => b < 0);
   return {
     productCount: rows.length,
     lowStockCount: rows.filter((r) => r.isLowStock).length,
@@ -263,6 +271,8 @@ export async function getHomeCounts(database: DispensaryDb = db) {
     stockValueCostPaisa: rows.reduce((s, r) => s + r.stockValueCostPaisa, 0),
     supplierDueTotalPaisa: dueBalances.reduce((s, b) => s + b, 0),
     supplierDueCount: dueBalances.length,
+    supplierAdvanceTotalPaisa: -advanceBalances.reduce((s, b) => s + b, 0),
+    supplierAdvanceCount: advanceBalances.length,
     pendingPurchaseCount: pendingPurchases.length,
   };
 }

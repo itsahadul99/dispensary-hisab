@@ -21,6 +21,8 @@ export interface ShopEntry {
   createdAt: string;
   /** True for shops created here (no demo seed; onboarding wizard runs). */
   fresh?: boolean;
+  /** Per-shop UI language; absent = follow the global preference. */
+  lang?: "bn" | "en";
 }
 
 export interface ShopRegistry {
@@ -85,6 +87,7 @@ export function parseRegistry(raw: string | null): ShopRegistry {
         dbName: s.dbName,
         createdAt: typeof s.createdAt === "string" ? s.createdAt : "",
         fresh: s.fresh === true,
+        lang: s.lang === "en" || s.lang === "bn" ? s.lang : undefined,
       })),
       activeShopId,
       pendingDeleteDbNames: Array.isArray(parsed.pendingDeleteDbNames)
@@ -144,6 +147,7 @@ export function addShop(
 ): ShopEntry {
   const registry = loadRegistry(storage);
   const id = newShopId();
+  const inheritLang = activeShop(registry).lang;
   const shop: ShopEntry = {
     id,
     name: input.name.trim(),
@@ -151,6 +155,7 @@ export function addShop(
     dbName: `${FIRST_SHOP_DB}-${id}`,
     createdAt: new Date().toISOString(),
     fresh: true,
+    lang: inheritLang,
   };
   registry.shops.push(shop);
   registry.activeShopId = shop.id;
@@ -247,4 +252,14 @@ export function resetRegistry(
     .filter((n) => n !== registry.shops[0].dbName);
   saveRegistry(registry, storage);
   return registry;
+}
+
+/** Save the UI language for the currently open shop only. */
+export function setActiveShopLang(
+  lang: "bn" | "en",
+  storage: KeyValueStorage | null = defaultStorage(),
+): void {
+  const registry = loadRegistry(storage);
+  activeShop(registry).lang = lang;
+  saveRegistry(registry, storage);
 }

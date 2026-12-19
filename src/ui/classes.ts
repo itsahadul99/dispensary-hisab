@@ -14,7 +14,7 @@ export const cardCls = "rounded-2xl border border-line bg-card p-4";
  * buttons stay pinned and reachable.
  */
 export const modalBackdropCls =
-  "fixed inset-0 z-40 flex items-end justify-center overflow-hidden overscroll-contain bg-black/50 p-3 sm:items-center";
+  "fixed inset-0 z-40 flex items-end justify-center overflow-hidden overscroll-contain bg-black/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center";
 
 export const modalPanelCls =
   "flex max-h-[calc(100dvh-1.5rem)] w-full flex-col gap-4 rounded-2xl border border-line bg-card p-5 shadow-xl";

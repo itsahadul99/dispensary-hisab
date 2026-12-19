@@ -337,7 +337,11 @@ export async function undoSale(
 
 export async function getLastCompletedSale(
   database: DispensaryDb = db,
-): Promise<{ sale: SaleRecord; items: SaleItemRecord[] } | null> {
+): Promise<{
+  sale: SaleRecord;
+  items: SaleItemRecord[];
+  hasReturns: boolean;
+} | null> {
   const sales = await database.sales
     .where("status")
     .equals("completed")
@@ -349,7 +353,9 @@ export async function getLastCompletedSale(
     .where("saleId")
     .equals(sale.id)
     .toArray();
-  return { sale, items };
+  const hasReturns =
+    (await database.saleReturns.where("saleId").equals(sale.id).count()) > 0;
+  return { sale, items, hasReturns };
 }
 
 /** Product ids from recent completed sales, most recent first. */

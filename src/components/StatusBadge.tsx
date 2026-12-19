@@ -17,11 +17,11 @@ export function OfflineSyncBadge({ isOnline }: { isOnline: boolean }) {
 
   return (
     <span
-      title="অফলাইন — হিসাব এই ফোনে সেভ হচ্ছে"
+      title="অফলাইন — হিসাব এই ডিভাইসে সেভ হচ্ছে"
       className="inline-flex min-h-12 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-warnbg px-2.5 sm:px-3 text-base font-semibold text-warnink sm:min-h-0 sm:rounded-lg sm:py-1.5"
     >
       <WifiOff className="h-5 w-5" aria-hidden="true" />
-      <span className="sr-only sm:not-sr-only">অফলাইন — হিসাব এই ফোনে সেভ হচ্ছে</span>
+      <span className="sr-only sm:not-sr-only">অফলাইন — হিসাব এই ডিভাইসে সেভ হচ্ছে</span>
     </span>
   );
 }
@@ -56,7 +56,7 @@ export function ExpiryBadge({
   const style = EXPIRY_STYLES[severity];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-base font-semibold ${style.badge}`}
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1 text-base font-semibold ${style.badge}`}
     >
       <span>{style.label}</span>
       {expiryYearMonth ? (

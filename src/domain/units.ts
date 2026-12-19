@@ -61,8 +61,19 @@ export function convertPurchaseUnitToBaseUnits(
   return quantity;
 }
 
+const BASE_UNIT_BANGLA: Record<BaseUnit, string> = {
+  piece: 'পিস',
+  bottle: 'বোতল',
+  vial: 'ভায়াল',
+  ampoule: 'অ্যাম্পুল',
+  tube: 'টিউব',
+  inhaler: 'ইনহেলার',
+  packet: 'প্যাকেট',
+  sachet: 'স্যাশে',
+};
+
 /**
- * Formats stock in human-readable form ("11 strip + 7 piece" or "12 bottle").
+ * Formats stock in human-readable form ("11 স্ট্রিপ + 7 পিস" or "12 বোতল").
  * Keeps loose returns as loose rather than pretending loose pieces form a sealed strip.
  */
 export function formatStockDisplay(
@@ -76,7 +87,7 @@ export function formatStockDisplay(
       sealedStrips: 0,
       looseUnits: totalBaseUnits,
       totalBaseUnits,
-      label: `${totalBaseUnits} ${baseUnit}`,
+      label: `${totalBaseUnits} ${BASE_UNIT_BANGLA[baseUnit]}`,
     };
   }
 
@@ -85,7 +96,7 @@ export function formatStockDisplay(
       sealedStrips: 0,
       looseUnits: totalBaseUnits,
       totalBaseUnits,
-      label: `${totalBaseUnits} ${baseUnit} (কম আছে)`,
+      label: `${totalBaseUnits} ${BASE_UNIT_BANGLA[baseUnit]} (কম আছে)`,
     };
   }
 
@@ -99,10 +110,10 @@ export function formatStockDisplay(
 
   const parts: string[] = [];
   if (sealedStrips > 0) {
-    parts.push(`${sealedStrips} strip`);
+    parts.push(`${sealedStrips} স্ট্রিপ`);
   }
   if (looseUnits > 0 || parts.length === 0) {
-    parts.push(`${looseUnits} ${baseUnit}`);
+    parts.push(`${looseUnits} ${BASE_UNIT_BANGLA[baseUnit]}`);
   }
 
   return {

@@ -78,7 +78,7 @@ describe('Phase 4 purchase plan', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.plan.items[0].batchNumber).toBeNull();
-      expect(result.plan.warningsBangla).toContain('মেমো নাই');
+      expect(result.plan.warningsBangla).toContain('মেমো নম্বর নাই');
     }
   });
 

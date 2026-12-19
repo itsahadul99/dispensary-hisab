@@ -1,4 +1,4 @@
-import { evaluateExpiry, isValidExpiryYearMonth } from "./expiry";
+import { evaluateExpiry, isValidExpiryYearMonth, summarizeProductStock } from "./expiry";
 import { assertIntegerPaisa } from "./money";
 import { calculatePurchaseLineCost } from "./supplierDue";
 import type { Batch, Product, PurchaseUnit } from "./types";
@@ -239,7 +239,9 @@ export function planPurchase(
     );
   }
   if (!options.supplierId) warnings.push("সরবরাহকারী ছাড়া কেনা হচ্ছে");
-  if (!options.invoiceNumber?.trim()) warnings.push("মেমো নাই");
+  if (!options.invoiceNumber?.trim()) warnings.push("মেমো নম্বর নাই");
+  if (items.some((i) => i.lineTotalCostPaisa === 0))
+    warnings.push("কোনো ওষুধের দাম ০ — ফ্রি/স্যাম্পল কিনা নিশ্চিত করুন");
 
   return {
     ok: true,
@@ -412,13 +414,12 @@ export function buildShoppingList(
   lastCostPerBaseUnitByProduct: ReadonlyMap<string, number> = new Map(),
 ): ShoppingListEntry[] {
   const stockByProduct = new Map<string, number>();
-  for (const batch of batches) {
-    if (batch.status === "active") {
-      stockByProduct.set(
-        batch.productId,
-        (stockByProduct.get(batch.productId) ?? 0) + batch.quantityBaseUnits,
-      );
-    }
+  for (const product of products) {
+    stockByProduct.set(
+      product.id,
+      summarizeProductStock(batches.filter((b) => b.productId === product.id))
+        .sellableBaseUnits,
+    );
   }
   const manualByProduct = new Map(manualItems.map((m) => [m.productId, m]));
   const entries: ShoppingListEntry[] = [];
@@ -458,3 +459,37 @@ export function buildShoppingList(
 }
 
 export { convertPurchaseUnitToBaseUnits };
+
+export interface SupplierTotals {
+  grossDuePaisa: number;
+  dueCount: number;
+  advancePaisa: number;
+  advanceCount: number;
+  /** Gross due minus advances (informational; advances are per-supplier). */
+  netDuePaisa: number;
+}
+
+export function supplierTotals(
+  rows: readonly { balancePaisa: number }[],
+): SupplierTotals {
+  let grossDuePaisa = 0;
+  let dueCount = 0;
+  let advancePaisa = 0;
+  let advanceCount = 0;
+  for (const r of rows) {
+    if (r.balancePaisa > 0) {
+      grossDuePaisa += r.balancePaisa;
+      dueCount += 1;
+    } else if (r.balancePaisa < 0) {
+      advancePaisa += -r.balancePaisa;
+      advanceCount += 1;
+    }
+  }
+  return {
+    grossDuePaisa,
+    dueCount,
+    advancePaisa,
+    advanceCount,
+    netDuePaisa: grossDuePaisa - advancePaisa,
+  };
+}
