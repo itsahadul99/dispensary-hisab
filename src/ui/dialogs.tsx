@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { modalBackdropCls, modalBodyCls, modalFooterCls, modalPanelCls } from "./classes";
+import { ModalPortal } from "./ModalPortal";
 
 /**
  * In-app confirm dialog. Replaces the browser's confirm() box, which looks
@@ -65,8 +66,9 @@ export function DialogHost() {
 
   if (!pending) return null;
   return (
+    <ModalPortal>
     <div
-      className={`${modalBackdropCls} z-[60]`}
+      className={modalBackdropCls}
       onClick={() => close(false)}
     >
       <div
@@ -116,5 +118,6 @@ export function DialogHost() {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

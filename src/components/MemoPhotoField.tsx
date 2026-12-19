@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useEscape } from "../ui/useEscape";
+import { ModalPortal } from "../ui/ModalPortal";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 
 /** Downscale a memo photo so IndexedDB/backup stay small (~1280px JPEG). */
@@ -110,14 +111,16 @@ export function MemoPhotoField({
       )}
       {error && <p className="mt-1 font-semibold text-dangerink">{error}</p>}
       {full && value && (
+        <ModalPortal>
         <button
           type="button"
           onClick={() => setFull(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4"
           aria-label="ছবি বন্ধ করুন"
         >
           <img src={value} alt="মেমোর ছবি বড়" className="max-h-full max-w-full rounded-xl" />
         </button>
+        </ModalPortal>
       )}
     </div>
   );
