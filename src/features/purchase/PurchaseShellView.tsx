@@ -780,7 +780,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
                   </label>
                 </div>
                 <details className="mt-3 rounded-xl bg-raised px-3 py-2">
-                  <summary className="min-h-10 cursor-pointer select-none py-2 text-base font-bold text-accentdark">
+                  <summary className="flex min-h-12 cursor-pointer items-center select-none py-2 text-base font-bold text-accentdark">
                     বোনাস ও ব্যাচ নম্বর (দরকার হলে)
                   </summary>
                   <div className="grid grid-cols-2 gap-3 pb-2">
@@ -901,7 +901,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
           </span>
         </div>
         <details className="mt-3 rounded-xl bg-raised px-3 py-2">
-          <summary className="min-h-10 cursor-pointer select-none py-2 text-base font-bold text-accentdark">
+          <summary className="flex min-h-12 cursor-pointer items-center select-none py-2 text-base font-bold text-accentdark">
             মেমো, ছবি, যাতায়াত খরচ (দরকার হলে)
           </summary>
           <div className="grid grid-cols-1 gap-3 pb-2 sm:grid-cols-2">

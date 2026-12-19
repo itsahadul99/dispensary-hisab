@@ -131,54 +131,74 @@ export function AppShell({
     year: "numeric",
   }).format(new Date());
 
+  // Language switch reloads the page; never drop an open bill for it.
+  async function switchLang(next: Lang): Promise<boolean> {
+    if (next === getLang()) return true;
+    if (!(await confirmLeave())) return false;
+    saveLang(next);
+    window.location.reload();
+    return true;
+  }
+
   return (
     <div className="min-h-dvh bg-paper text-ink">
       {/* Top App Bar */}
       <header className="sticky top-0 z-30 border-b border-line bg-card">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+        {/* Small phones: two rows (title + sync, then shop/language controls)
+            so nothing crowds or truncates the shop name at ~360px.
+            sm and up: the original single row. */}
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-3">
           <button
             type="button"
             onClick={() => onNavigate("home")}
-            className="flex min-h-12 min-w-0 items-center gap-2.5 text-left"
+            className="order-1 flex min-h-12 min-w-0 flex-1 items-center gap-2.5 text-left"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-lg font-bold text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-lg font-bold text-white">
               Rx
             </span>
             <div className="min-w-0">
               <h1 className="truncate text-base font-bold text-ink sm:text-lg">
                 {appTitle}
               </h1>
-              <p className="truncate text-base text-ink2">
+              <p className="hidden truncate text-base text-ink2 sm:block">
                 {todayFormatted}
                 {names?.device ? ` • ${names.device}` : ""}
               </p>
             </div>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="order-3 flex w-full min-w-0 items-center gap-1.5 sm:order-2 sm:w-auto sm:shrink-0 sm:gap-2">
             <ShopSwitcher onNeedPin={() => onNavigate("settings")} />
             {/* data-no-i18n: language names always stay in their own language */}
+            <button
+              type="button"
+              data-no-i18n
+              aria-label="Language / ভাষা"
+              onClick={() =>
+                void switchLang(getLang() === "bn" ? "en" : "bn")
+              }
+              className="min-h-12 w-14 shrink-0 rounded-xl border border-line bg-card px-2 text-base font-bold text-ink sm:hidden"
+            >
+              {getLang() === "bn" ? "EN" : "বাংলা"}
+            </button>
             <select
               data-no-i18n
               aria-label="Language / ভাষা"
               value={getLang()}
               onChange={async (e) => {
                 const select = e.target;
-                const next = select.value as Lang;
-                if (next === getLang()) return;
-                // The page reloads to switch language; never drop an open bill.
-                if (!(await confirmLeave())) {
+                if (!(await switchLang(select.value as Lang))) {
                   select.value = getLang();
-                  return;
                 }
-                saveLang(next);
-                window.location.reload();
               }}
-              className="min-h-12 w-[5.6rem] rounded-xl border border-line bg-card px-2 text-base font-bold text-ink"
+              className="hidden min-h-12 w-[5.6rem] rounded-xl border border-line bg-card px-2 text-base font-bold text-ink sm:block"
             >
               <option value="bn">বাংলা</option>
               <option value="en">English</option>
             </select>
+          </div>
+
+          <div className="order-2 shrink-0 sm:order-3">
             <OfflineSyncBadge isOnline={isOnline} />
           </div>
         </div>

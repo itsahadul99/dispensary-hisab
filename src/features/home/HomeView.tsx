@@ -280,7 +280,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             className="rounded-xl border border-line bg-card p-4 text-left"
           >
             <p className="text-base font-medium text-ink3">আজকের নগদ বিক্রি</p>
-            <p className="mt-1 text-3xl font-bold text-ink tabular-nums">
+            <p className="mt-1 break-words text-2xl font-bold text-ink tabular-nums sm:text-3xl">
               {formatTaka(today?.cashSalesPaisa ?? 0)}
             </p>
             <p className="text-base font-semibold text-accentdark">
@@ -294,7 +294,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           >
             <p className="text-base font-medium text-ink3">ড্রয়ারে থাকার কথা</p>
             <p
-              className={`mt-1 text-3xl font-bold tabular-nums ${drawerNegative ? "text-dangerink" : "text-accentdark"}`}
+              className={`mt-1 break-words text-2xl font-bold tabular-nums sm:text-3xl ${drawerNegative ? "text-dangerink" : "text-accentdark"}`}
             >
               {formatTaka(today?.expectedCashPaisa ?? 0)}
             </p>
@@ -308,7 +308,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             className="rounded-xl border border-line bg-card p-4 text-left"
           >
             <p className="text-base font-medium text-ink3">সরবরাহকারী বাকি</p>
-            <p className="mt-1 text-3xl font-bold text-warnink tabular-nums">
+            <p className="mt-1 break-words text-2xl font-bold text-warnink tabular-nums sm:text-3xl">
               <SensitiveValue>{formatTaka(counts?.supplierDueTotalPaisa ?? 0)}</SensitiveValue>
             </p>
             <p className="text-base font-semibold text-accentdark">
@@ -321,7 +321,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             className="rounded-xl border border-line bg-card p-4 text-left"
           >
             <p className="text-base font-medium text-ink3">আজকের আনুমানিক লাভ</p>
-            <p className="mt-1 text-3xl font-bold text-accentdark tabular-nums">
+            <p className="mt-1 break-words text-2xl font-bold text-accentdark tabular-nums sm:text-3xl">
               <SensitiveValue>{formatTaka(today?.profitPaisa ?? 0)}</SensitiveValue>
             </p>
             <p className="text-base font-semibold text-accentdark">
@@ -337,7 +337,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           <button
             type="button"
             onClick={() => onNavigate("suppliers")}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 py-3 text-base font-semibold text-ink transition-colors hover:bg-raised"
+            className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-line bg-card px-2 py-3 text-base font-semibold text-ink transition-colors hover:bg-raised sm:flex-row sm:gap-2 sm:px-3"
           >
             <Users className="h-6 w-6 text-accentdark" aria-hidden="true" />
             <span>সরবরাহকারী</span>
@@ -345,7 +345,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           <button
             type="button"
             onClick={() => onNavigate("reports")}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 py-3 text-base font-semibold text-ink transition-colors hover:bg-raised"
+            className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-line bg-card px-2 py-3 text-base font-semibold text-ink transition-colors hover:bg-raised sm:flex-row sm:gap-2 sm:px-3"
           >
             <BarChart3 className="h-6 w-6 text-accentdark" aria-hidden="true" />
             <span>রিপোর্ট</span>
@@ -353,7 +353,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           <button
             type="button"
             onClick={() => onNavigate("settings")}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 py-3 text-base font-semibold text-ink transition-colors hover:bg-raised"
+            className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-line bg-card px-2 py-3 text-base font-semibold text-ink transition-colors hover:bg-raised sm:flex-row sm:gap-2 sm:px-3"
           >
             <Settings className="h-6 w-6 text-accentdark" aria-hidden="true" />
             <span>সেটিংস</span>
