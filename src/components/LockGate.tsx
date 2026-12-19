@@ -16,6 +16,19 @@ import { PinPad } from "./PinPad";
 // app is closed, so a reload does not ask again but a fresh open does.
 const SESSION_KEY = "hisab.unlocked";
 
+// Tabs of the same browser share one unlock: a new tab asks the open tabs
+// ("are you unlocked?") instead of asking for the PIN again, a manual lock
+// locks every tab, and unlocking one locked tab unlocks the rest.
+// Closing the browser still relocks (no tab is left to answer).
+const CHANNEL = "hisab-lock";
+type LockMsg = "ask" | "unlocked" | "lock";
+
+function openChannel(): BroadcastChannel | null {
+  return typeof BroadcastChannel === "undefined"
+    ? null
+    : new BroadcastChannel(CHANNEL);
+}
+
 function lockedAtStart(): boolean {
   return isPinEnabled() && sessionStorage.getItem(SESSION_KEY) !== "1";
 }
@@ -28,6 +41,29 @@ export function LockGate({ children }: { children: ReactNode }) {
     sessionStorage.removeItem(SESSION_KEY);
     setLocked(true);
   }
+
+  useEffect(() => {
+    const channel = openChannel();
+    if (!channel) return;
+    const isUnlocked = () => sessionStorage.getItem(SESSION_KEY) === "1";
+    channel.onmessage = (e: MessageEvent<LockMsg>) => {
+      if (!isPinEnabled()) return;
+      if (e.data === "ask" && isUnlocked()) channel.postMessage("unlocked");
+      if (e.data === "unlocked" && !isUnlocked()) {
+        sessionStorage.setItem(SESSION_KEY, "1");
+        setLocked(false);
+      }
+      if (e.data === "lock" && isUnlocked()) lock();
+    };
+    const onManualLock = () => channel.postMessage("lock");
+    window.addEventListener("hisab:lock", onManualLock);
+    // A freshly opened (locked) tab asks the others once.
+    if (!isUnlocked() && isPinEnabled()) channel.postMessage("ask");
+    return () => {
+      window.removeEventListener("hisab:lock", onManualLock);
+      channel.close();
+    };
+  }, []);
 
   useEffect(() => {
     let hiddenAt: number | null = null;
@@ -60,6 +96,9 @@ export function LockGate({ children }: { children: ReactNode }) {
       <LockScreen
         onUnlock={() => {
           sessionStorage.setItem(SESSION_KEY, "1");
+          const channel = openChannel();
+          channel?.postMessage("unlocked");
+          channel?.close();
           setLocked(false);
         }}
       />

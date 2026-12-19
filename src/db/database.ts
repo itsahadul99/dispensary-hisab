@@ -257,6 +257,16 @@ export class DispensaryDb extends Dexie {
 
 export const db = new DispensaryDb();
 
+/** Fired when another tab upgraded the database layout; this tab must reload. */
+export const DB_OUTDATED_EVENT = "hisab:db-outdated";
+if (typeof window !== "undefined") {
+  // Dexie closes this connection itself (so the other tab's upgrade can
+  // finish); we just tell the shopkeeper instead of failing silently.
+  db.on("versionchange", () => {
+    window.dispatchEvent(new CustomEvent(DB_OUTDATED_EVENT));
+  });
+}
+
 export function newId(prefix = "id"): string {
   const c = globalThis.crypto;
   if (c && "randomUUID" in c) return `${prefix}-${c.randomUUID()}`;

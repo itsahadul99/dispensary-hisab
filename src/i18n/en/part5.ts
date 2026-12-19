@@ -81,4 +81,6 @@ export const PART5: Dictionary = {
   "বড়": "Large",
   "মাঝারি": "Medium",
   "লেখার সাইজ": "Text size",
+  "অ্যাপ অন্য ট্যাবে আপডেট হয়েছে। এই ট্যাবটি রিলোড করুন — তার আগে কিছু সেভ হবে না।": "The app was updated in another tab. Reload this tab — nothing will save until you do.",
+  "রিলোড করুন": "Reload",
 };
