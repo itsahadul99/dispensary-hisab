@@ -92,7 +92,6 @@ export const PART3: Dictionary = {
   "প্রথম ওষুধ ও স্টক যোগ করুন": "Add your first medicine and stock",
   "প্রথম ব্যাকআপ ফাইল নিন": "Take your first backup file",
   "প্রথম সেটআপ চেকলিস্ট": "First setup checklist",
-  "প্রথম সেটআপ বাকি আছে — দোকানের নাম, Demo মুছা, প্রথম স্টক": "First setup pending — shop name, delete demo, first stock",
   "প্রথমে এই তিনটাই — বাকি পরে": "These three first — the rest later",
   "প্রধান কাজ": "Main tasks",
   "প্রেসক্রিপশন নম্বর / কারণ (বাধ্যতামূলক)": "Prescription number / reason (required)",

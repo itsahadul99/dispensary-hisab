@@ -268,34 +268,71 @@ export async function getHomeCounts(database: DispensaryDb = db) {
 }
 
 /** Facts for auto-ticking the first-run setup checklist from real data. */
-export async function getSetupFacts(database: DispensaryDb = db) {
-  const [products, batches, suppliers, supplierLedger, cashLedger, shop, lastExport] =
-    await Promise.all([
-      database.products.toArray(),
-      database.batches.toArray(),
-      database.suppliers.toArray(),
-      database.supplierLedger.toArray(),
-      database.cashLedger.toArray(),
-      database.meta.get("shopName"),
-      database.meta.get("lastExportAt"),
-    ]);
+export async function getSetupFacts(
+  database: DispensaryDb = db,
+  asOfDate: Date = new Date(),
+) {
+  const businessDate = `${asOfDate.getFullYear()}-${String(asOfDate.getMonth() + 1).padStart(2, "0")}-${String(asOfDate.getDate()).padStart(2, "0")}`;
+  const [
+    products,
+    batches,
+    suppliers,
+    supplierLedger,
+    cashLedger,
+    shop,
+    owner,
+    onboarding,
+    openingSkipped,
+    lastExport,
+    purchases,
+    sales,
+    dayCloses,
+  ] = await Promise.all([
+    database.products.toArray(),
+    database.batches.toArray(),
+    database.suppliers.toArray(),
+    database.supplierLedger.toArray(),
+    database.cashLedger.toArray(),
+    database.meta.get("shopName"),
+    database.meta.get("ownerName"),
+    database.meta.get("onboardingDone"),
+    database.meta.get("openingCashSkippedDate"),
+    database.meta.get("lastExportAt"),
+    database.purchases.toArray(),
+    database.sales.toArray(),
+    database.dayCloses.toArray(),
+  ]);
   const demoProductIds = new Set(products.filter((p) => p.isDemo).map((p) => p.id));
+  const demoSupplierIds = new Set(suppliers.filter((s) => s.isDemo).map((s) => s.id));
   return {
     shopName: shop?.value ?? "",
+    ownerName: owner?.value ?? "",
+    onboardingDone: onboarding?.value === "1",
+    businessDate,
     hasDemoData:
       demoProductIds.size > 0 ||
       batches.some((b) => b.isDemo) ||
       suppliers.some((s) => s.isDemo),
+    hasRealMedicine: products.some((p) => !p.isDemo),
     hasRealStock: batches.some(
       (b) =>
         !b.isDemo &&
         !demoProductIds.has(b.productId) &&
         b.quantityBaseUnits > 0,
     ),
+    hasPurchase: purchases.some(
+      (p) => !demoSupplierIds.has(p.supplierId ?? ""),
+    ),
+    hasSale: sales.some((s) => s.status === "completed"),
+    hasDayClose: dayCloses.length > 0,
     hasSupplierDue:
       suppliers.some((s) => !s.isDemo && s.openingDuePaisa > 0) ||
       supplierLedger.length > 0,
     hasOpeningCash: cashLedger.some((e) => e.type === "opening_cash"),
+    hasOpeningCashToday: cashLedger.some(
+      (e) => e.type === "opening_cash" && e.businessDate === businessDate,
+    ),
+    openingCashSkippedDate: openingSkipped?.value ?? null,
     lastExportAt: lastExport?.value ?? null,
   };
 }

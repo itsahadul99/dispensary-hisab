@@ -33,7 +33,6 @@ export const PART4: Dictionary = {
   "মালিক টাকা দিল": "Owner put in money",
   "মালিক টাকা নিল": "Owner took money",
   "মালিককে শুধু বিক্রি, কেনা, দিন-শেষ শেখান": "Teach the owner only sale, purchase and day close",
-  "মালিকের সাথে গুনে সিল করা স্ট্রিপ + খোলা পিস আলাদা করে তুলুন": "Count with the owner and enter sealed strips and loose pieces separately",
   "মালিকের সাথে বসে opening stock গুনুন": "Sit with the owner and count opening stock",
   "মুছুন": "Delete",
   "মেমো নম্বর (না থাকলে খালি)": "Memo number (leave empty if none)",

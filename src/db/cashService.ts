@@ -103,6 +103,64 @@ export async function addManualCashEntry(
   });
 }
 
+/**
+ * Correct today's opening cash to a new amount. The original entry stays;
+ * a signed adjustment for the difference keeps the ledger auditable.
+ * With no opening entry yet this simply records it.
+ */
+export async function correctOpeningCash(
+  newAmountPaisa: number,
+  database: DispensaryDb = db,
+  asOfDate: Date = new Date(),
+): Promise<{ previousPaisa: number; adjustmentPaisa: number }> {
+  if (!Number.isInteger(newAmountPaisa) || newAmountPaisa < 0)
+    throw new Error("শুরুর ক্যাশ সঠিক নয়");
+  const businessDate = businessDateOf(asOfDate);
+  const deviceId = await getDeviceId(database);
+  return database.transaction(
+    "rw",
+    database.cashLedger,
+    database.events,
+    async () => {
+      const todays = await database.cashLedger
+        .where("businessDate")
+        .equals(businessDate)
+        .toArray();
+      const previousPaisa = todays
+        .filter(
+          (e) =>
+            e.type === "opening_cash" ||
+            (e.type === "cash_difference_adjustment" &&
+              e.note === "শুরুর ক্যাশ সংশোধন"),
+        )
+        .reduce((s, e) => s + e.amountPaisa, 0);
+      const hasOpening = todays.some((e) => e.type === "opening_cash");
+      const adjustmentPaisa = newAmountPaisa - previousPaisa;
+      if (hasOpening && adjustmentPaisa === 0)
+        return { previousPaisa, adjustmentPaisa: 0 };
+      await database.cashLedger.add({
+        id: newId("cash"),
+        type: hasOpening ? "cash_difference_adjustment" : "opening_cash",
+        amountPaisa: hasOpening ? adjustmentPaisa : newAmountPaisa,
+        referenceType: "manual_cash",
+        referenceId: null,
+        note: hasOpening ? "শুরুর ক্যাশ সংশোধন" : "শুরুর ক্যাশ",
+        deviceId,
+        createdAt: asOfDate.toISOString(),
+        businessDate,
+      });
+      await recordEvent(database, {
+        deviceId,
+        type: "cash_entry_added",
+        entityType: "cashLedger",
+        entityId: businessDate,
+        payload: { kind: "opening_cash_correction", previousPaisa, newAmountPaisa },
+      });
+      return { previousPaisa, adjustmentPaisa };
+    },
+  );
+}
+
 export interface CloseDayInput {
   /** Counted cash in paisa; or pass noteCounts and it is derived. */
   countedPaisa?: number;

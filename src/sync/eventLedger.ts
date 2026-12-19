@@ -392,7 +392,7 @@ export const FIRST_RUN_CHECKLIST: ChecklistItem[] = [
   {
     id: "opening-stock",
     label: "প্রথম ওষুধ ও স্টক যোগ করুন",
-    hint: "মালিকের সাথে গুনে সিল করা স্ট্রিপ + খোলা পিস আলাদা করে তুলুন",
+    hint: "সিল করা স্ট্রিপ + খোলা পিস আলাদা করে গুনে তুলুন",
   },
   {
     id: "supplier-due",
