@@ -1,4 +1,5 @@
 import type { BaseUnit, Product } from "../domain/types";
+import { isFreshShop } from "../platform/shopRegistry";
 import { db, type DispensaryDb } from "./database";
 import { recordEvent } from "./eventService";
 
@@ -455,6 +456,17 @@ export async function ensureSeedData(
 ): Promise<void> {
   const seeded = await database.meta.get("seededV1");
   if (seeded) return;
+  // A shop created from "নতুন দোকান" starts truly empty — no demo data,
+  // the onboarding wizard runs instead. (Only for the live app database;
+  // tests pass their own database and keep the old behaviour.)
+  if (database === db && isFreshShop()) {
+    await database.meta.put({
+      key: "seededV1",
+      value: "none",
+      updatedAt: new Date().toISOString(),
+    });
+    return;
+  }
   const count = await database.products.count();
   if (count > 0) {
     await database.meta.put({

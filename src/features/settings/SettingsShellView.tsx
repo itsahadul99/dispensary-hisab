@@ -7,6 +7,7 @@ import { ReceiptSettings } from "./ReceiptSettings";
 import { BackupNudge } from "../../components/BackupNudge";
 import { CatalogImportCard } from "./CatalogImportCard";
 import { SecurityCard } from "./SecurityCard";
+import { ShopsCard } from "./ShopsCard";
 import { StorageCard } from "./StorageCard";
 import { SHORTCUT_HELP } from "../../app/shortcuts";
 import { ChecklistCard } from "../../components/ChecklistCard";
@@ -412,6 +413,16 @@ export function SettingsShellView({
                 কেনা {preview.purchaseCount}টি • সরবরাহকারী{" "}
                 {preview.supplierCount}জন
               </p>
+              {preview.shopName &&
+              shopName.trim() &&
+              preview.shopName.trim() !== shopName.trim() ? (
+                <p className="text-base font-bold text-dangerink">
+                  সাবধান: এই ব্যাকআপ "{preview.shopName}" দোকানের, কিন্তু এখন
+                  খোলা আছে "{shopName.trim()}"। রিস্টোর করলে এই দোকানের ডাটা
+                  মুছে ওই দোকানের ডাটা বসবে। অন্য দোকানে রিস্টোর করতে চাইলে
+                  আগে উপরের তালিকা থেকে সেই দোকানে যান।
+                </p>
+              ) : null}
               <p className="text-base font-bold text-dangerink">
                 সাবধান: বর্তমান ডাটা মুছে এই ব্যাকআপের ডাটা বসবে।
               </p>
@@ -504,6 +515,9 @@ export function SettingsShellView({
             <p>{supabase.reasonBangla}</p>
           </dl>
         </div>
+        </Collapsible>
+        <Collapsible title="দোকানসমূহ" summary="দোকান বদলান, নতুন দোকান, মুছুন, নতুন করে শুরু">
+        <ShopsCard />
         </Collapsible>
         <Collapsible title="পিন লক ও নিরাপত্তা" summary="অ্যাপ খুলতে পিন, স্বয়ংক্রিয় লক">
         <SecurityCard />

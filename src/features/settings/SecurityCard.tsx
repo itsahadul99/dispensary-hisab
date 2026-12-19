@@ -176,7 +176,7 @@ export function SecurityCard() {
               onClick={() => window.dispatchEvent(new Event("hisab:lock"))}
               className={`${btnCls} bg-accent text-white`}
             >
-              এখনই লক করুন
+              এখনই লক করুন / Logout
             </button>
             <button
               type="button"
