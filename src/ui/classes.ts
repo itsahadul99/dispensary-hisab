@@ -9,9 +9,11 @@ export const cardCls = "rounded-2xl border border-line bg-card p-4";
 
 /**
  * Modal shell for small phones (~360x640, keyboard open included):
- * the backdrop never scrolls the page behind it, the panel is capped at
- * the dynamic viewport height, the body scrolls inside, and the footer
- * buttons stay pinned and reachable.
+ * every modal is centered on screen (vertically + horizontally, mobile
+ * and desktop — no bottom-sheet), the backdrop never scrolls the page
+ * behind it, the panel is capped at the dynamic viewport height (which
+ * shrinks with the keyboard, keeping input + buttons reachable), the
+ * body scrolls inside, and the footer buttons stay pinned.
  *
  * Z-order contract (must hold at body level — render via ModalPortal so
  * no ancestor stacking context, e.g. the sticky header, can trap it):
@@ -26,13 +28,16 @@ export const cardCls = "rounded-2xl border border-line bg-card p-4";
  * while the background stays locked (see ModalPortal).
  */
 export const modalBackdropCls =
-  "fixed inset-0 z-[70] flex touch-none items-end justify-center overflow-hidden overscroll-contain bg-black/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center";
+  "fixed inset-0 z-[70] flex touch-none items-center justify-center overflow-hidden overscroll-contain bg-black/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]";
 
 export const modalPanelCls =
-  "flex max-h-[calc(100dvh-1.5rem)] min-h-0 w-full flex-col gap-4 rounded-2xl border border-line bg-card p-5 shadow-xl";
+  "flex max-h-[calc(100dvh-1.5rem-env(safe-area-inset-bottom))] min-h-0 w-full flex-col gap-4 rounded-2xl border border-line bg-card p-5 shadow-xl";
 
+/* p-1.5/-m-1.5: the scroll container clips at its own box, so without
+ * this breathing room the focus outline of a full-width input/button
+ * inside the body is cut off at the edges (owner's phone screenshot). */
 export const modalBodyCls =
-  "min-h-0 touch-pan-y space-y-4 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]";
+  "-m-1.5 min-h-0 touch-pan-y space-y-4 overflow-y-auto overscroll-contain p-1.5 [-webkit-overflow-scrolling:touch]";
 
 export const modalFooterCls =
   "relative z-10 flex shrink-0 flex-wrap gap-2 bg-card";

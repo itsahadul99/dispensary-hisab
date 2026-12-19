@@ -196,8 +196,8 @@ export function MedicineEditPanel({
 
   return (
     <ModalPortal>
-    <div className="fixed inset-0 z-[70] touch-pan-y overflow-y-auto overscroll-contain bg-black/40 [-webkit-overflow-scrolling:touch] sm:p-4">
-    <section className="mx-auto min-h-full max-w-3xl space-y-4 bg-card p-4 pb-28 sm:min-h-0 sm:rounded-2xl sm:border-2 sm:border-accent sm:pb-4">
+    <div className="fixed inset-0 z-[70] flex touch-none items-center justify-center overflow-hidden overscroll-contain bg-black/40 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <section className="max-h-[calc(100dvh-1.5rem-env(safe-area-inset-bottom))] w-full max-w-3xl touch-pan-y space-y-4 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-4 shadow-xl [-webkit-overflow-scrolling:touch] sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-xl font-bold">
@@ -506,8 +506,8 @@ export function MedicineEditPanel({
         </p>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-[71] border-t-2 border-accent bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:border-0 sm:p-0">
-        <div className="mx-auto flex max-w-3xl gap-3">
+      <div className="sticky bottom-0 z-10 -mx-4 -mb-4 border-t-2 border-accent bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-5 sm:-mb-5">
+        <div className="flex gap-3">
           <button
             type="button"
             onClick={onClose}

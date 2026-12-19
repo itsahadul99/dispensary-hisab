@@ -29,7 +29,7 @@ export function MedicineSearchField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="min-h-14 w-full rounded-2xl border-2 border-accent bg-card pr-4 pl-12 text-lg font-semibold focus:ring-4 focus:ring-accentsoft focus:outline-none"
+        className="min-h-14 w-full rounded-2xl border-2 border-accent bg-card pr-4 pl-12 text-lg font-semibold focus:ring-4 focus:ring-accentsoft focus:ring-inset focus:outline-none"
       />
     </div>
   );

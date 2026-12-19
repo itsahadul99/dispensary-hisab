@@ -27,8 +27,21 @@ describe("modal shell vs bottom nav", () => {
   });
 
   it("panel is capped at the dynamic viewport height", () => {
-    expect(modalPanelCls).toContain("max-h-[calc(100dvh-1.5rem)]");
+    expect(modalPanelCls).toContain(
+      "max-h-[calc(100dvh-1.5rem-env(safe-area-inset-bottom))]",
+    );
     expect(modalPanelCls).toContain("min-h-0");
+  });
+
+  it("every modal is centered, never a bottom sheet", () => {
+    expect(modalBackdropCls).toContain("items-center");
+    expect(modalBackdropCls).toContain("justify-center");
+    expect(modalBackdropCls).not.toContain("items-end");
+  });
+
+  it("modal body leaves room so focus outlines are not clipped", () => {
+    expect(modalBodyCls).toContain("p-1.5");
+    expect(modalBodyCls).toContain("-m-1.5");
   });
 
   it("modal body touch-scrolls on iOS/Android while background is locked", () => {
