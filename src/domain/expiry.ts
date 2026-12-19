@@ -42,6 +42,10 @@ export function isBatchExpired(
   expiryYearMonth: string,
   asOfDate: Date = new Date(),
 ): boolean {
+  // Unknown expiry ('') is quarantined stock: never sellable, and it must
+  // never throw during render — a quarantined opening-stock batch crashed
+  // the whole Sale screen via productExpiredBadge (2026-12-19 black-box).
+  if (!isValidExpiryYearMonth(expiryYearMonth)) return true;
   return getDaysUntilExpiry(expiryYearMonth, asOfDate) < 0;
 }
 
@@ -115,7 +119,10 @@ export function productExpiredBadge(
     (b) =>
       b.quantityBaseUnits > 0 &&
       b.status !== 'finished' &&
-      b.status !== 'returned',
+      b.status !== 'returned' &&
+      // Unknown-expiry (quarantined) stock is not "expired" — it gets its
+      // own fix-up flow in Stock, and must not crash or mislabel Sale.
+      isValidExpiryYearMonth(b.expiryYearMonth),
   );
   if (stocked.length === 0) return null;
   const expired = stocked.filter(

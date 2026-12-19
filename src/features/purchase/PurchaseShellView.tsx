@@ -1,4 +1,7 @@
 import { Collapsible } from "../../ui/Collapsible";
+import { confirmDialog } from "../../ui/dialogs";
+import { getCashDayView } from "../../db/cashService";
+import { cashOutWarnings } from "../../domain/onboarding";
 import { toast } from "../../ui/toast";
 import { dateLocale } from "../../i18n";
 import { tr } from "../../i18n";
@@ -261,8 +264,43 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
     );
   }
 
+
+  /** Warn before cash-out drives the drawer negative or becomes advance. */
+  async function confirmCashOut(): Promise<boolean> {
+    const transport = mode === "self_purchase" ? parseTaka(transportTaka) : 0;
+    // Completing a pending purchase: cash already left the drawer at
+    // quick-receive time; only any extra paid now is new cash-out.
+    const alreadyPaid = pendingPurchase?.cashPaidPaisa ?? 0;
+    const cashOut = Math.max(0, paidPaisa - alreadyPaid) + transport;
+    if (cashOut <= 0) return true;
+    const drawer = (await getCashDayView()).summary.expectedCashPaisa;
+    const warnings = cashOutWarnings({
+      drawerPaisa: drawer,
+      cashOutPaisa: cashOut,
+      billPaisa,
+    });
+    if (warnings.length === 0) return true;
+    const parts: string[] = [];
+    if (warnings.includes("exceeds_drawer"))
+      parts.push(
+        `ড্রয়ারে আছে ${formatTaka(drawer)}, কিন্তু নগদ দিচ্ছেন ${formatTaka(cashOut)} — ড্রয়ার ঋণাত্মক হয়ে যাবে। শুরুর ক্যাশ দেওয়া হয়েছে তো?`,
+      );
+    if (warnings.includes("exceeds_bill"))
+      parts.push(
+        `বিল ${formatTaka(billPaisa)}, নগদ দিচ্ছেন ${formatTaka(paidPaisa)} — বাড়তি ${formatTaka(paidPaisa - billPaisa)} সরবরাহকারীর কাছে অগ্রিম যাবে।`,
+      );
+    return confirmDialog({
+      title: "নগদ পরিমাণ ঠিক আছে তো?",
+      message: parts.join("\n"),
+      confirmLabel: "হ্যাঁ, সেভ করুন",
+      cancelLabel: "না, ফিরে যাই",
+      tone: "danger",
+    });
+  }
+
   async function handleDone() {
     if (saving || lines.length === 0) return;
+    if (!(await confirmCashOut())) return;
     setSaving(true);
     setErrorText("");
     try {
@@ -325,6 +363,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       setErrorText("মোট বিল দিন");
       return;
     }
+    if (!(await confirmCashOut())) return;
     setSaving(true);
     setErrorText("");
     try {
@@ -386,7 +425,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
     <div className={`space-y-4 ${lines.length > 0 ? "pb-28 lg:pb-0" : ""}`}>
       <ScreenHeader
         title="কেনা"
-        subtitle="SR ডেলিভারি ও নিজে কেনার হিসাব"
+        subtitle="SR (কোম্পানির লোক) ডেলিভারি ও নিজে কেনার হিসাব"
         onBack={onBack}
       />
 
@@ -449,7 +488,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
             }`}
           >
             <Truck className="h-5 w-5" aria-hidden="true" />
-            <span>SR দিয়ে গেল</span>
+            <span>SR (কোম্পানির লোক) দিয়ে গেল</span>
           </button>
           <button
             type="button"
@@ -962,7 +1001,7 @@ export function PurchaseShellView({ onBack }: { onBack: () => void }) {
       </div>
       {!pendingPurchase && mode === "sr_delivery" && lines.length === 0 && (
         <p className="text-base text-ink3">
-          SR অপেক্ষা করলে শুধু সরবরাহকারী, মোট বিল আর নগদ দিয়ে দ্রুত রিসিভ করুন — স্টক
+          SR (কোম্পানির লোক) অপেক্ষা করলে শুধু সরবরাহকারী, মোট বিল আর নগদ দিয়ে দ্রুত রিসিভ করুন — স্টক
           লাইন এন্ট্রির পর বাড়বে।
         </p>
       )}

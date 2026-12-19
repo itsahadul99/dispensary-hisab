@@ -1,4 +1,7 @@
 import { Collapsible } from "../../ui/Collapsible";
+import { confirmDialog } from "../../ui/dialogs";
+import { getCashDayView } from "../../db/cashService";
+import { cashOutWarnings } from "../../domain/onboarding";
 import { EmptyState } from "../../ui/EmptyState";
 import { toast } from "../../ui/toast";
 import { dateLocale } from "../../i18n";
@@ -108,13 +111,44 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
     }
   }
 
-  async function handlePay(supplierId: string, supplierName: string) {
+  async function handlePay(
+    supplierId: string,
+    supplierName: string,
+    balancePaisa: number,
+  ) {
     const amountPaisa = parseTaka(payAmounts[supplierId] ?? "");
     if (amountPaisa <= 0) {
       setErrorText("টাকার পরিমাণ দিন");
       return;
     }
     if (savingId) return;
+    const drawer = (await getCashDayView()).summary.expectedCashPaisa;
+    const warnings = cashOutWarnings({
+      drawerPaisa: drawer,
+      cashOutPaisa: amountPaisa,
+      billPaisa: balancePaisa,
+    });
+    if (warnings.length > 0) {
+      const parts: string[] = [];
+      if (warnings.includes("exceeds_drawer"))
+        parts.push(
+          `ড্রয়ারে আছে ${formatTaka(drawer)}, কিন্তু দিচ্ছেন ${formatTaka(amountPaisa)} — ড্রয়ার ঋণাত্মক হয়ে যাবে। শুরুর ক্যাশ দেওয়া হয়েছে তো?`,
+        );
+      if (warnings.includes("exceeds_bill"))
+        parts.push(
+          balancePaisa > 0
+            ? `বাকি ${formatTaka(balancePaisa)}, দিচ্ছেন ${formatTaka(amountPaisa)} — বাড়তি ${formatTaka(amountPaisa - balancePaisa)} অগ্রিম যাবে।`
+            : `এই সরবরাহকারীর বাকি নাই — পুরো ${formatTaka(amountPaisa)} অগ্রিম যাবে।`,
+        );
+      const ok = await confirmDialog({
+        title: "পরিমাণ ঠিক আছে তো?",
+        message: parts.join("\n"),
+        confirmLabel: "হ্যাঁ, দিন",
+        cancelLabel: "না, ফিরে যাই",
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
     setSavingId(supplierId);
     setErrorText("");
     try {
@@ -298,7 +332,7 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
                     [row.supplierId]: e.target.value,
                   }))
                 }
-                placeholder="এখন কত দিলাম (টাকা)"
+                placeholder={row.balancePaisa > 0 ? "এখন কত দিলাম (টাকা)" : "অগ্রিম কত দিলাম (টাকা)"}
                 className={inputCls}
               />
               <input
@@ -315,10 +349,10 @@ export function SuppliersShellView({ onBack }: { onBack: () => void }) {
               <button
                 type="button"
                 disabled={savingId === row.supplierId}
-                onClick={() => void handlePay(row.supplierId, row.name)}
+                onClick={() => void handlePay(row.supplierId, row.name, row.balancePaisa)}
                 className="min-h-14 rounded-xl bg-accent px-5 text-lg font-bold text-white active:scale-[0.98] disabled:opacity-40"
               >
-                {savingId === row.supplierId ? "সেভ হচ্ছে…" : "বাকি পরিশোধ"}
+                {savingId === row.supplierId ? "সেভ হচ্ছে…" : row.balancePaisa > 0 ? "বাকি পরিশোধ" : "অগ্রিম দিন"}
               </button>
             </div>
 

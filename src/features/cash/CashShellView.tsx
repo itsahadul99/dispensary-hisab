@@ -7,6 +7,7 @@ import { ScreenHeader } from "../../components/StatusBadge";
 import {
   addManualCashEntry,
   closeDay,
+  correctOpeningCash,
   getCashDayView,
   listVoidedManualEntryIds,
   voidManualCashEntry,
@@ -25,6 +26,7 @@ import {
   type NoteCounts,
 } from "../../domain/cashLedger";
 import { formatTaka, takaToPaisa } from "../../domain/money";
+import { postCloseSummary } from "../../domain/onboarding";
 
 const inputCls =
   "min-h-14 w-full rounded-xl border-2 border-line bg-card px-4 text-lg";
@@ -118,6 +120,29 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
 
   async function submitEntry() {
     if (saving) return;
+    // Correcting today's opening cash is allowed (audited adjustment),
+    // never silently: confirm old → new first.
+    if (entryKind === "opening_cash" && view?.hasOpeningCash) {
+      const ok = await confirmDialog({
+        title: "শুরুর ক্যাশ সংশোধন করবেন?",
+        message: `আগের শুরুর ক্যাশ ${formatTaka(summary?.openingCashPaisa ?? 0)}, নতুন হবে ${formatTaka(takaToPaisa(amount || "0"))}। পার্থক্যটা সমন্বয় এন্ট্রি হিসেবে থাকবে।`,
+        confirmLabel: "হ্যাঁ, সংশোধন করুন",
+        cancelLabel: "না",
+      });
+      if (!ok) return;
+      setSaving(true);
+      try {
+        await correctOpeningCash(takaToPaisa(amount || "0"));
+        setAmount("");
+        setNote("");
+        setMessage("শুরুর ক্যাশ সংশোধন হয়েছে");
+      } catch (e) {
+        setMessage(e instanceof Error ? e.message : "সেভ হয়নি");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     setSaving(true);
     try {
       await addManualCashEntry({
@@ -241,8 +266,9 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
           {summary.expectedCashPaisa < 0 ? (
             <div className="rounded-2xl border-2 border-dangerink bg-dangerbg p-4">
               <p className="text-lg font-bold text-dangerink">
-                ড্রয়ারে টাকা ঋণাত্মক দেখাচ্ছে — শুরুর ক্যাশ দেওয়া হয়নি, বা
-                কোনো এন্ট্রি বাদ পড়েছে।
+                {view.hasOpeningCash
+                  ? "ড্রয়ারে টাকা ঋণাত্মক দেখাচ্ছে — ড্রয়ারে থাকা টাকার চেয়ে বেশি পরিশোধ/খরচ এন্ট্রি হয়েছে, বা কোনো এন্ট্রি বাদ পড়েছে।"
+                  : "ড্রয়ারে টাকা ঋণাত্মক দেখাচ্ছে — আজকের শুরুর ক্যাশ দেওয়া হয়নি।"}
               </p>
               {!view.hasOpeningCash ? (
                 <button
@@ -290,9 +316,6 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
                     <button
                       key={mode.kind}
                       type="button"
-                      disabled={
-                        mode.kind === "opening_cash" && view.hasOpeningCash
-                      }
                       onClick={() => setEntryKind(mode.kind)}
                       className={`min-h-12 rounded-xl px-3 font-bold disabled:opacity-40 ${entryKind === mode.kind ? "bg-accent text-white" : "border border-line bg-card"}`}
                     >
@@ -346,9 +369,15 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
                 </button>
                 {view.hasOpeningCash ? (
                   <p className="mt-2 text-base text-ink2">
-                    আজকের শুরুর ক্যাশ দেওয়া আছে।
+                    আজকের শুরুর ক্যাশ দেওয়া আছে (
+                    {formatTaka(summary.openingCashPaisa)})। ভুল হলে "শুরুর
+                    ক্যাশ" বেছে নতুন পরিমাণ দিয়ে সংশোধন করুন।
                   </p>
-                ) : null}
+                ) : (
+                  <p className="mt-2 text-base font-bold text-warnink">
+                    আজকের শুরুর ক্যাশ এখনো দেওয়া হয়নি।
+                  </p>
+                )}
               </div>
             </section>
 
@@ -363,12 +392,25 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
               </div>
               {view.dayClose ? (
                 <div className="rounded-xl bg-accentsoft p-3 font-bold text-accentdark">
-                  আজকের দিন শেষ সেভ আছে: থাকার কথা{" "}
-                  {formatTaka(view.dayClose.expectedPaisa)}, গোনা{" "}
-                  {formatTaka(view.dayClose.countedPaisa)}, পার্থক্য{" "}
+                  আজকের দিন শেষ সেভ আছে: বন্ধ করা হয়েছিল{" "}
+                  {formatTaka(view.dayClose.expectedPaisa)} থাকার কথা ধরে,
+                  গোনা {formatTaka(view.dayClose.countedPaisa)}, পার্থক্য{" "}
                   {formatTaka(view.dayClose.differencePaisa)}
                   {view.dayClose.reason ? ` (${view.dayClose.reason})` : ""}।
-                  সংশোধন হলে নতুন এন্ট্রি দিন, পুরনো রিপোর্ট বদলাবে না।
+                  {(() => {
+                    const post = postCloseSummary({
+                      closedExpectedPaisa: view.dayClose.countedPaisa,
+                      currentExpectedPaisa: summary.expectedCashPaisa,
+                    });
+                    return post.diverged ? (
+                      <span className="mt-1 block text-warnink">
+                        বন্ধের পরে এন্ট্রি হয়েছে{" "}
+                        {formatTaka(post.laterEntriesPaisa)} — এখন ড্রয়ারে
+                        থাকার কথা {formatTaka(summary.expectedCashPaisa)}।
+                        বন্ধের রিপোর্ট বদলায়নি।
+                      </span>
+                    ) : null;
+                  })()}
                 </div>
               ) : (
                 <>

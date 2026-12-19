@@ -26,7 +26,6 @@ import {
 import {
   deriveFirstRunChecklist,
   FIRST_RUN_CHECKLIST,
-  PILOT_CHECKLIST,
   mergeSummaryBangla,
   parseChecklistState,
   storageHealth,
@@ -69,9 +68,9 @@ export function SettingsShellView({
   const [pendingMerge, setPendingMerge] = useState<BackupFile | null>(null);
   const [shopName, setShopName] = useState("");
   const [deviceName, setDeviceName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
   const [namesLoaded, setNamesLoaded] = useState(false);
   const [firstRun, setFirstRun] = useState<ChecklistState>({});
-  const [pilot, setPilot] = useState<ChecklistState>({});
   const [storageText, setStorageText] = useState("");
   const [busy, setBusy] = useState(false);
   const [installPrompt, setInstallPrompt] =
@@ -87,12 +86,8 @@ export function SettingsShellView({
 
   useEffect(() => {
     void (async () => {
-      const [first, pilotState] = await Promise.all([
-        getMetaValue("firstRunChecklist"),
-        getMetaValue("pilotChecklist"),
-      ]);
-      setFirstRun(parseChecklistState(first));
-      setPilot(parseChecklistState(pilotState));
+      setFirstRun(parseChecklistState(await getMetaValue("firstRunChecklist")));
+      setOwnerName((await getMetaValue("ownerName")) ?? "");
     })();
     if (navigator.storage?.estimate) {
       void navigator.storage
@@ -238,6 +233,7 @@ export function SettingsShellView({
     setErrorText("");
     try {
       await setMetaWithEvent("shopName", shopName.trim());
+      await setMetaWithEvent("ownerName", ownerName.trim());
       await setMetaWithEvent("deviceName", deviceName.trim());
       setMessage("দোকান ও ডিভাইসের নাম সেভ হয়েছে");
     } catch (error) {
@@ -247,21 +243,11 @@ export function SettingsShellView({
     }
   }
 
-  async function toggleChecklist(
-    kind: "firstRun" | "pilot",
-    itemId: string,
-  ) {
-    const next =
-      kind === "firstRun"
-        ? toggleChecklistItem(firstRun, itemId)
-        : toggleChecklistItem(pilot, itemId);
-    if (kind === "firstRun") setFirstRun(next);
-    else setPilot(next);
+  async function toggleChecklist(itemId: string) {
+    const next = toggleChecklistItem(firstRun, itemId);
+    setFirstRun(next);
     try {
-      await setMetaWithEvent(
-        kind === "firstRun" ? "firstRunChecklist" : "pilotChecklist",
-        JSON.stringify(next),
-      );
+      await setMetaWithEvent("firstRunChecklist", JSON.stringify(next));
     } catch (error) {
       fail(error, "চেকলিস্ট সেভ হয়নি");
     }
@@ -467,6 +453,15 @@ export function SettingsShellView({
             />
           </label>
           <label className="block">
+            <span className="mb-1 block font-bold">মালিকের নাম</span>
+            <input
+              value={ownerName}
+              onChange={(e) => setOwnerName(e.target.value)}
+              placeholder="আপনার নাম"
+              className="min-h-14 w-full rounded-xl border border-line bg-raised px-4 text-lg"
+            />
+          </label>
+          <label className="block">
             <span className="mb-1 block font-bold">এই ডিভাইসের নাম</span>
             <input
               value={deviceName}
@@ -580,22 +575,15 @@ export function SettingsShellView({
         <Collapsible title="ওষুধের তালিকা ইমপোর্ট" summary="CSV ফাইল থেকে একসাথে ওষুধ যোগ করুন">
         <CatalogImportCard />
         </Collapsible>
-        <Collapsible title="পাইলট চেকলিস্ট ও ডেমো ডাটা" summary="চালু করার ধাপ, ডেমো ডাটা মুছুন">
+        <Collapsible title="শুরু ও ডেমো ডাটা" summary="প্রথম সেটআপ, ডেমো ডাটা মুছুন">
         <ChecklistCard
           title="প্রথম সেটআপ চেকলিস্ট"
           subtitle="নতুন দোকানে অ্যাপ বসানোর সময় একে একে শেষ করুন।"
           items={FIRST_RUN_CHECKLIST}
           state={firstRunDerived}
-          onToggle={(id) => void toggleChecklist("firstRun", id)}
+          onToggle={(id) => void toggleChecklist(id)}
         />
 
-        <ChecklistCard
-          title="১৪ দিনের পাইলট চেকলিস্ট"
-          subtitle="একটি আসল দোকানে ১৪ দিন অ্যাপ + কাগজের খাতা পাশাপাশি চালানোর ধাপ।"
-          items={PILOT_CHECKLIST}
-          state={pilot}
-          onToggle={(id) => void toggleChecklist("pilot", id)}
-        />
 
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
@@ -612,12 +600,17 @@ export function SettingsShellView({
               মেয়াদ সতর্কতা: {counts?.nearExpiryCount ?? 0} টি
             </button>
           </div>
+          <p className="text-base text-ink2">
+            ডেমো মুছলে শুধু নমুনা ওষুধ/স্টক যাবে — আপনার নিজের যোগ করা
+            ওষুধ, বিক্রি, কেনা ও হিসাব থাকবে। পুরো অ্যাপ নতুন করে শুরু
+            করতে চাইলে আগে ব্যাকআপ নিয়ে রিস্টোর/ডাটা পরিষ্কারের কথা ভাবুন।
+          </p>
           <button
             type="button"
             onClick={() => void removeDemo()}
             className={`${btnCls} bg-red-700 text-white`}
           >
-            Demo ডাটা মুছুন
+            ডেমো ডাটা মুছুন
           </button>
         </div>
         </Collapsible>

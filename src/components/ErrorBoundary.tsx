@@ -60,8 +60,18 @@ export class ErrorBoundary extends Component<
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={() => {
+                window.location.hash = "#/home";
+                window.location.reload();
+              }}
               className="min-h-14 rounded-xl bg-accent px-6 text-lg font-bold text-white"
+            >
+              হোমে যান
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-14 rounded-xl border-2 border-line bg-card px-6 text-lg font-bold text-ink"
             >
               অ্যাপ আবার খুলুন
             </button>

@@ -32,7 +32,6 @@ export const PART2: Dictionary = {
   "একই ওষুধ আগেই আছে": "This medicine already exists",
   "একই নামের সরবরাহকারী আগেই আছে": "A supplier with this name already exists",
   "একক": "Unit",
-  "একটি আসল দোকানে ১৪ দিন অ্যাপ + কাগজের খাতা পাশাপাশি চালানোর ধাপ।": "Steps to run the app and the paper book side by side for 14 days in a real shop.",
   "এখন আপডেট করুন": "Update now",
   "এখন কত দিলাম (টাকা)": "Paid now (taka)",
   "এখন স্টক ": "Stock now ",

@@ -25,6 +25,17 @@ import {
 } from "../../sync/eventLedger";
 import { useLiveData } from "../../db/useLiveData";
 import type { AppScreen } from "../../domain/types";
+import { useState } from "react";
+import {
+  OnboardingWizard,
+  OpeningCashPrompt,
+} from "../../components/Onboarding";
+import {
+  deriveStartSteps,
+  needsOnboardingWizard,
+  openingCashState,
+  startStepsComplete,
+} from "../../domain/onboarding";
 
 interface HomeViewProps {
   onNavigate: (screen: AppScreen, detail?: string) => void;
@@ -46,6 +57,21 @@ export function HomeView({ onNavigate }: HomeViewProps) {
         )
       : {},
   );
+  const [wizardDismissed, setWizardDismissed] = useState(false);
+  const [openingDismissed, setOpeningDismissed] = useState(false);
+  const facts = firstRun?.facts;
+  const showWizard =
+    Boolean(facts) && !wizardDismissed && needsOnboardingWizard(facts!);
+  const openingState = facts ? openingCashState(facts) : "done";
+  const showOpeningPrompt =
+    Boolean(facts) &&
+    !showWizard &&
+    !openingDismissed &&
+    openingState === "prompt" &&
+    // Only nag shops that are actually set up; fresh installs got the wizard.
+    (facts!.onboardingDone || Boolean(facts!.shopName.trim()));
+  const startSteps = facts ? deriveStartSteps(facts) : [];
+  const drawerNegative = (today?.expectedCashPaisa ?? 0) < 0;
   const attention = [
     {
       label: "মেয়াদ কাছে",
@@ -113,14 +139,92 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 
       <BackupNudge />
 
-      {firstRun && setup.done < setup.total ? (
+      {showWizard ? (
+        <OnboardingWizard onDone={() => setWizardDismissed(true)} />
+      ) : null}
+      {showOpeningPrompt ? (
+        <OpeningCashPrompt
+          businessDate={facts!.businessDate}
+          onDone={() => setOpeningDismissed(true)}
+        />
+      ) : null}
+
+      {drawerNegative ? (
+        <button
+          type="button"
+          onClick={() => onNavigate("cash")}
+          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border-2 border-dangerink bg-dangerbg px-4 py-3 text-left"
+        >
+          <span className="text-lg font-bold text-dangerink">
+            ড্রয়ার ঋণাত্মক দেখাচ্ছে — শুরুর ক্যাশ বা কোনো এন্ট্রি বাদ পড়েছে
+          </span>
+          <span className="shrink-0 text-lg font-bold text-dangerink tabular-nums">
+            {formatTaka(today?.expectedCashPaisa ?? 0)}
+          </span>
+        </button>
+      ) : null}
+
+      {facts && openingState !== "done" && !showWizard ? (
+        <button
+          type="button"
+          onClick={() => onNavigate("cash")}
+          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-line bg-warnbg px-4 py-3 text-left"
+        >
+          <span className="text-lg font-bold text-warnink">
+            আজকের শুরুর ক্যাশ দেওয়া হয়নি — ট্যাপ করে দিন
+          </span>
+        </button>
+      ) : null}
+
+      {facts && !startStepsComplete(startSteps) ? (
+        <section
+          aria-label="শুরু করুন"
+          className="rounded-2xl border border-line bg-card p-4"
+        >
+          <h2 className="mb-2 text-lg font-bold text-ink">
+            শুরু করুন{" "}
+            <span className="text-base font-semibold text-ink2 tabular-nums">
+              ({startSteps.filter((s) => s.done).length}/{startSteps.length})
+            </span>
+          </h2>
+          <div className="space-y-2">
+            {startSteps.map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                disabled={step.done}
+                onClick={() => onNavigate(step.screen)}
+                className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-lg font-semibold ${
+                  step.done
+                    ? "bg-accentsoft text-accentdark"
+                    : "border border-line bg-raised text-ink"
+                }`}
+              >
+                <span aria-hidden="true">{step.done ? "✓" : "○"}</span>
+                <span className={step.done ? "line-through" : ""}>
+                  {step.label}
+                </span>
+              </button>
+            ))}
+          </div>
+          {facts.hasDemoData ? (
+            <button
+              type="button"
+              onClick={() => onNavigate("settings")}
+              className="mt-2 text-base font-bold text-warnink underline"
+            >
+              ডেমো ডাটা আছে — আসল হিসাবের আগে সেটিংস থেকে মুছে নিন
+            </button>
+          ) : null}
+        </section>
+      ) : firstRun && setup.done < setup.total ? (
         <button
           type="button"
           onClick={() => onNavigate("settings")}
           className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-line bg-warnbg px-4 py-3 text-left"
         >
           <span className="text-lg font-bold text-warnink">
-            প্রথম সেটআপ বাকি আছে — দোকানের নাম, Demo মুছা, প্রথম স্টক
+            প্রথম সেটআপ বাকি আছে — দোকানের নাম, ডেমো মুছা, প্রথম স্টক
           </span>
           <span className="shrink-0 text-lg font-bold text-warnink tabular-nums">
             {setup.done}/{setup.total}
@@ -189,7 +293,9 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             className="rounded-xl border border-line bg-card p-4 text-left"
           >
             <p className="text-base font-medium text-ink3">ড্রয়ারে থাকার কথা</p>
-            <p className="mt-1 text-3xl font-bold text-accentdark tabular-nums">
+            <p
+              className={`mt-1 text-3xl font-bold tabular-nums ${drawerNegative ? "text-dangerink" : "text-accentdark"}`}
+            >
               {formatTaka(today?.expectedCashPaisa ?? 0)}
             </p>
             <p className="text-base font-semibold text-accentdark">
