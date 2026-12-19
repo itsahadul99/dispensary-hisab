@@ -2,6 +2,7 @@ import type { Dictionary } from "../translator";
 
 /** QA sweep 2026-12-19 strings. */
 export const PART7: Dictionary = {
+  "আরো": "More",
   " — অগ্রিম এখন {0}": " — advance now {0}",
   " · কেনা {0}": " · bought {0}",
   " · ডেমো": " · Demo",

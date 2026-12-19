@@ -1,15 +1,6 @@
 import { dateLocale, getLang, saveLang, type Lang } from "../i18n";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  BarChart3,
-  Boxes,
-  Calculator,
-  Home,
-  PackagePlus,
-  Settings,
-  ShoppingBag,
-  Users,
-} from "lucide-react";
+import { Ellipsis, X } from "lucide-react";
 import { AppNotices } from "../components/AppNotices";
 import { ShopSwitcher } from "../components/ShopSwitcher";
 import { syncActiveShopNames } from "../platform/shopRegistry";
@@ -18,6 +9,14 @@ import { useLiveData } from "../db/useLiveData";
 import { OfflineSyncBadge } from "../components/StatusBadge";
 import { confirmLeave, hasUnsavedWork } from "./dirtyGuard";
 import type { AppScreen } from "../domain/types";
+import { PRIMARY_NAV, SECONDARY_NAV, isMoreScreen } from "./nav";
+import { ModalPortal } from "../ui/ModalPortal";
+import { useEscape } from "../ui/useEscape";
+import {
+  modalBackdropCls,
+  modalBodyCls,
+  modalPanelCls,
+} from "../ui/classes";
 import {
   FOCUS_SEARCH_EVENT,
   SALE_DONE_EVENT,
@@ -30,27 +29,6 @@ interface AppShellProps {
   onNavigate: (screen: AppScreen) => void;
   children: ReactNode;
 }
-
-interface NavItem {
-  id: AppScreen;
-  label: string;
-  shortcut?: string;
-  icon: typeof Home;
-}
-
-const PRIMARY_NAV: NavItem[] = [
-  { id: "home", label: "হোম", icon: Home },
-  { id: "sale", label: "বিক্রি", shortcut: "F2", icon: ShoppingBag },
-  { id: "stock", label: "স্টক", shortcut: "F3", icon: Boxes },
-  { id: "purchase", label: "কেনা", shortcut: "F4", icon: PackagePlus },
-  { id: "cash", label: "হিসাব", shortcut: "F5", icon: Calculator },
-];
-
-const SECONDARY_NAV: NavItem[] = [
-  { id: "suppliers", label: "সরবরাহকারী", shortcut: "F6", icon: Users },
-  { id: "reports", label: "রিপোর্ট", shortcut: "F7", icon: BarChart3 },
-  { id: "settings", label: "সেটিংস", shortcut: "F8", icon: Settings },
-];
 
 export function AppShell({
   activeScreen,
@@ -74,6 +52,9 @@ export function AppShell({
       ? `${shopName} — ডিসপেনসারি হিসাব`
       : "ডিসপেনসারি হিসাব — স্থানীয় ওষুধের দোকান";
   }, [shopName]);
+
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEscape(moreOpen, () => setMoreOpen(false));
 
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== "undefined" ? navigator.onLine : true,
@@ -316,7 +297,7 @@ export function AppShell({
         aria-label="নিচের মেনু"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-5">
+        <div className="mx-auto grid max-w-xl grid-cols-6">
           {PRIMARY_NAV.map((item) => {
             const Icon = item.icon;
             const active = activeScreen === item.id;
@@ -341,8 +322,84 @@ export function AppShell({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            aria-current={isMoreScreen(activeScreen) ? "page" : undefined}
+            className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-[15px] font-semibold transition-colors ${
+              isMoreScreen(activeScreen) || moreOpen
+                ? "text-accentdark"
+                : "text-ink2 hover:text-ink"
+            }`}
+          >
+            <span
+              className={`rounded-lg px-3 py-1 ${
+                isMoreScreen(activeScreen) || moreOpen
+                  ? "bg-accentsoft text-accentdark"
+                  : ""
+              }`}
+            >
+              <Ellipsis className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span>আরো</span>
+          </button>
         </div>
       </nav>
+
+      {moreOpen ? (
+        <ModalPortal>
+          <div className={modalBackdropCls} onClick={() => setMoreOpen(false)}>
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label="আরো"
+              onClick={(e) => e.stopPropagation()}
+              className={`${modalPanelCls} max-w-sm`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold text-ink">আরো</h2>
+                <button
+                  type="button"
+                  aria-label="বন্ধ করুন"
+                  onClick={() => setMoreOpen(false)}
+                  className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink"
+                >
+                  <X className="h-6 w-6" aria-hidden="true" />
+                </button>
+              </div>
+              <div className={modalBodyCls}>
+                <div className="space-y-2">
+                  {SECONDARY_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeScreen === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => {
+                          setMoreOpen(false);
+                          onNavigate(item.id);
+                        }}
+                        className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-lg font-semibold transition-colors ${
+                          active
+                            ? "border-accent bg-accentsoft font-bold text-accentdark"
+                            : "border-line bg-card text-ink hover:bg-raised"
+                        }`}
+                      >
+                        <Icon className="h-6 w-6 shrink-0" aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          </div>
+        </ModalPortal>
+      ) : null}
     </div>
   );
 }
