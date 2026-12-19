@@ -1181,7 +1181,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
       {showReceipt && data?.last ? (
         <ModalPortal>
         <div
-          className="fixed inset-0 z-[70] flex touch-none items-end justify-center overflow-hidden overscroll-contain bg-black/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center"
+          className="fixed inset-0 z-[70] flex touch-none items-center justify-center overflow-hidden overscroll-contain bg-black/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           onClick={() => setShowReceipt(false)}
         >
           <div
@@ -1189,7 +1189,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
             aria-modal="true"
             aria-label="রসিদ"
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[calc(100dvh-1.5rem)] min-h-0 w-full max-w-md touch-pan-y flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-5 [-webkit-overflow-scrolling:touch]"
+            className="flex max-h-[calc(100dvh-1.5rem-env(safe-area-inset-bottom))] min-h-0 w-full max-w-md touch-pan-y flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-5 [-webkit-overflow-scrolling:touch]"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xl font-bold">রসিদ</h3>
