@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Camera, Trash2 } from "lucide-react";
+import { Camera, ImagePlus, Trash2 } from "lucide-react";
 
 /** Downscale a memo photo so IndexedDB/backup stay small (~1280px JPEG). */
 export async function fileToMemoDataUrl(file: File): Promise<string> {
@@ -22,6 +22,7 @@ export function MemoPhotoField({
   onChange: (dataUrl: string | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [full, setFull] = useState(false);
@@ -50,7 +51,20 @@ export function MemoPhotoField({
         accept="image/*"
         capture="environment"
         className="hidden"
-        onChange={(e) => void handleFile(e.target.files?.[0])}
+        onChange={(e) => {
+          void handleFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={galleryRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          void handleFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
       />
       {value ? (
         <div className="flex items-center gap-3">
@@ -70,14 +84,24 @@ export function MemoPhotoField({
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line bg-raised px-4 text-lg font-bold text-ink2 disabled:opacity-40"
-        >
-          <Camera size={20} /> {busy ? "ছবি নেওয়া হচ্ছে…" : "মেমোর ছবি তুলুন"}
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line bg-raised px-4 text-lg font-bold text-ink2 disabled:opacity-40"
+          >
+            <Camera size={20} /> {busy ? "ছবি নেওয়া হচ্ছে…" : "মেমোর ছবি তুলুন"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => galleryRef.current?.click()}
+            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line bg-raised px-4 text-lg font-bold text-ink2 disabled:opacity-40"
+          >
+            <ImagePlus size={20} /> গ্যালারি থেকে ছবি
+          </button>
+        </div>
       )}
       {error && <p className="mt-1 font-semibold text-dangerink">{error}</p>}
       {full && value && (

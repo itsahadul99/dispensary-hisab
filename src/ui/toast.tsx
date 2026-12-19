@@ -2,8 +2,10 @@ import { CheckCircle2, AlertTriangle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /**
- * Short feedback that does not push the page around. Success disappears by
- * itself; errors stay until dismissed so they cannot be missed.
+ * Short feedback that does not push the page around. Every toast
+ * auto-expires (errors get longer) and all toasts clear on route change,
+ * so a stale error never follows the shopkeeper to the next screen or
+ * sits over its heading.
  */
 export type ToastTone = "success" | "error" | "info";
 
@@ -27,15 +29,16 @@ export function ToastHost() {
     push = (t) => {
       const id = ++counter;
       setItems((prev) => [...prev.slice(-2), { ...t, id }]);
-      if (t.tone !== "error") {
-        window.setTimeout(
-          () => setItems((prev) => prev.filter((x) => x.id !== id)),
-          2500,
-        );
-      }
+      window.setTimeout(
+        () => setItems((prev) => prev.filter((x) => x.id !== id)),
+        t.tone === "error" ? 6000 : 2500,
+      );
     };
+    const clearOnNavigate = () => setItems([]);
+    window.addEventListener("hashchange", clearOnNavigate);
     return () => {
       push = null;
+      window.removeEventListener("hashchange", clearOnNavigate);
     };
   }, []);
 
@@ -43,7 +46,7 @@ export function ToastHost() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-50 flex flex-col items-center gap-2 px-3"
+      className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-3 lg:bottom-6"
     >
       {items.map((t) => (
         <div

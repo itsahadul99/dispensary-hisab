@@ -476,6 +476,36 @@ export function toggleChecklistItem(
   return next;
 }
 
+/** Facts read from the actual shop data, used to auto-tick setup steps. */
+export interface SetupFacts {
+  shopName: string;
+  hasDemoData: boolean;
+  hasRealStock: boolean;
+  hasSupplierDue: boolean;
+  hasOpeningCash: boolean;
+  lastExportAt: string | null;
+}
+
+/**
+ * First-run checklist state derived from real data, merged over the manual
+ * ticks: a step the shopkeeper already did (deleted demo data, set the shop
+ * name, added stock, took a backup…) ticks itself, so the checklist never
+ * sits at 0/6 after the work is done. Manual ticks are kept.
+ */
+export function deriveFirstRunChecklist(
+  facts: SetupFacts,
+  manual: ChecklistState = {},
+): ChecklistState {
+  const derived: ChecklistState = { ...manual };
+  if (facts.shopName.trim()) derived["shop-name"] = true;
+  if (!facts.hasDemoData) derived["demo-delete"] = true;
+  if (facts.hasRealStock) derived["opening-stock"] = true;
+  if (facts.hasSupplierDue) derived["supplier-due"] = true;
+  if (facts.hasOpeningCash) derived["opening-cash"] = true;
+  if (facts.lastExportAt) derived["first-backup"] = true;
+  return derived;
+}
+
 export function checklistProgress(
   items: ChecklistItem[],
   state: ChecklistState,

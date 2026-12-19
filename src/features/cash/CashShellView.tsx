@@ -57,10 +57,39 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
   const [saving, setSaving] = useState(false);
   const entryIdRef = useRef<string>(newId("cash"));
 
-  const [noteCounts, setNoteCounts] = useState<NoteCounts>({});
-  const [countMode, setCountMode] = useState<"notes" | "typed">("notes");
-  const [typedCounted, setTypedCounted] = useState("");
-  const [reason, setReason] = useState<CashDifferenceReason | "">("");
+  // Note counts survive navigating away and back (same tab/session), so a
+  // half-counted drawer is never lost by checking another screen.
+  const [noteCounts, setNoteCounts] = useState<NoteCounts>(() => {
+    try {
+      const raw = sessionStorage.getItem("dayCloseNoteCounts");
+      return raw ? (JSON.parse(raw) as NoteCounts) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [countMode, setCountMode] = useState<"notes" | "typed">(
+    () =>
+      (sessionStorage.getItem("dayCloseCountMode") as "notes" | "typed") ||
+      "notes",
+  );
+  const [typedCounted, setTypedCounted] = useState(
+    () => sessionStorage.getItem("dayCloseTypedCounted") ?? "",
+  );
+  const [reason, setReason] = useState<CashDifferenceReason | "">(
+    () =>
+      (sessionStorage.getItem("dayCloseReason") as CashDifferenceReason) ||
+      "",
+  );
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("dayCloseNoteCounts", JSON.stringify(noteCounts));
+      sessionStorage.setItem("dayCloseCountMode", countMode);
+      sessionStorage.setItem("dayCloseTypedCounted", typedCounted);
+      sessionStorage.setItem("dayCloseReason", reason);
+    } catch {
+      // Session storage unavailable: counts simply stay in memory.
+    }
+  }, [noteCounts, countMode, typedCounted, reason]);
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
@@ -118,6 +147,9 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
         reason: reason || null,
         closeId: closeIdRef.current,
       });
+      setNoteCounts({});
+      setTypedCounted("");
+      setReason("");
       setMessage(
         record.differencePaisa === 0
           ? "দিন শেষ সেভ হয়েছে, টাকা মিলেছে"
@@ -206,6 +238,23 @@ export function CashShellView({ onBack }: { onBack: () => void }) {
                 : "দিন শেষে নিচে নোট গুনে মিলিয়ে নিন"}
             </p>
           </section>
+          {summary.expectedCashPaisa < 0 ? (
+            <div className="rounded-2xl border-2 border-dangerink bg-dangerbg p-4">
+              <p className="text-lg font-bold text-dangerink">
+                ড্রয়ারে টাকা ঋণাত্মক দেখাচ্ছে — শুরুর ক্যাশ দেওয়া হয়নি, বা
+                কোনো এন্ট্রি বাদ পড়েছে।
+              </p>
+              {!view.hasOpeningCash ? (
+                <button
+                  type="button"
+                  onClick={() => setEntryKind("opening_cash")}
+                  className="mt-2 min-h-12 rounded-xl bg-dangerink px-4 font-bold text-white"
+                >
+                  শুরুর ক্যাশ দিন
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <section className="space-y-2 rounded-2xl border border-line bg-card p-4 lg:col-span-5">
               <h3 className="text-base font-bold text-ink">

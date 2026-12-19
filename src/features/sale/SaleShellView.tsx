@@ -1,4 +1,6 @@
 import { toast } from "../../ui/toast";
+import { confirmDialog } from "../../ui/dialogs";
+import { productExpiredBadge } from "../../domain/expiry";
 import { tr } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { setDirty } from "../../app/dirtyGuard";
@@ -28,6 +30,7 @@ import {
 } from "../../domain/money";
 import {
   previewCart,
+  saleConfirmationReasons,
   cartLinesFromSaleItems,
   type CartLine,
 } from "../../domain/saleCart";
@@ -123,6 +126,16 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
     return map;
   }, [batches]);
 
+  const expiredBadgeByProduct = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof productExpiredBadge>>();
+    for (const product of products)
+      map.set(
+        product.id,
+        productExpiredBadge(batches.filter((b) => b.productId === product.id)),
+      );
+    return map;
+  }, [products, batches]);
+
   const results = useMemo(
     () =>
       query.trim() ? searchProducts(products, query, stockByProduct, 8) : [],
@@ -217,6 +230,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   }
 
   function addProduct(product: Product) {
+    setAllowInsufficient(false);
     const unit: SaleUnit = product.piecesPerStrip > 1 ? "piece" : "base_unit";
     setLines((prev) => {
       const existing = prev.find(
@@ -233,6 +247,7 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   }
 
   function updateLine(index: number, patch: Partial<CartLine>) {
+    setAllowInsufficient(false);
     setLines((prev) =>
       prev
         .map((l, i) => (i === index ? { ...l, ...patch } : l))
@@ -241,7 +256,31 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
   }
 
   async function handleDone() {
-    if (!canDone || saving) return;
+    if (!canDone || saving || !plan) return;
+    const confirmReasons = saleConfirmationReasons(plan);
+    if (confirmReasons.length > 0) {
+      const parts: string[] = [];
+      if (confirmReasons.includes("over_stock"))
+        parts.push(
+          tr(
+            `স্টকের চেয়ে বেশি বিক্রি হচ্ছে। মোট বিল ${formatTaka(plan.totalPaisa)}। পরিমাণ ঠিক আছে তো?`,
+          ),
+        );
+      if (confirmReasons.includes("high_discount"))
+        parts.push(
+          tr(
+            `ছাড় ${formatTaka(plan.discountPaisa)} — মোট দাম ${formatTaka(plan.subtotalPaisa)}, চূড়ান্ত বিল ${formatTaka(plan.totalPaisa)}। ছাড় ঠিক আছে তো?`,
+          ),
+        );
+      const ok = await confirmDialog({
+        title: "নিশ্চিত করুন",
+        message: parts.join("\n"),
+        confirmLabel: "হ্যাঁ, বিক্রি করুন",
+        cancelLabel: "না, ফিরে যাই",
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
     setSaving(true);
     setErrorText("");
     try {
@@ -403,9 +442,18 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                 key={p.id}
                 type="button"
                 onClick={() => addProduct(p)}
-                className={`${chipCls} border-accent bg-accentsoft text-accentdark`}
+                className={`${chipCls} ${
+                  expiredBadgeByProduct.get(p.id)
+                    ? "border-dangerink bg-dangerbg text-dangerink"
+                    : "border-accent bg-accentsoft text-accentdark"
+                }`}
               >
                 {p.brandName} {p.strength}
+                {expiredBadgeByProduct.get(p.id) ? (
+                  <span className="ml-2 rounded bg-dangerink px-2 py-0.5 text-base font-bold text-white">
+                    মেয়াদ শেষ
+                  </span>
+                ) : null}
               </button>
             ))}
           </div>
@@ -440,6 +488,13 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
                   {p.isControlled ? (
                     <span className="ml-2 rounded bg-dangerink px-2 py-0.5 text-base font-bold text-white">
                       নিয়ন্ত্রিত
+                    </span>
+                  ) : null}
+                  {expiredBadgeByProduct.get(p.id) ? (
+                    <span className="ml-2 rounded bg-dangerink px-2 py-0.5 text-base font-bold text-white">
+                      {expiredBadgeByProduct.get(p.id) === "expired_only"
+                        ? "মেয়াদ শেষ, বিক্রি হবে না"
+                        : "কিছু স্টকের মেয়াদ শেষ"}
                     </span>
                   ) : null}
                   <span className="block text-base text-ink2">
@@ -697,7 +752,37 @@ export function SaleShellView({ onBack }: { onBack: () => void }) {
               preview.reason === "NO_STOCK" ? (
                 <button
                   type="button"
-                  onClick={() => setAllowInsufficient(true)}
+                  onClick={async () => {
+                    const detail = lines
+                      .map((line) => {
+                        const prod = productById.get(line.productId);
+                        if (!prod) return "";
+                        const stock = stockByProduct.get(prod.id) ?? 0;
+                        const requested =
+                          line.unit === "strip"
+                            ? line.quantity * prod.piecesPerStrip
+                            : line.unit === "box"
+                              ? line.quantity *
+                                prod.piecesPerStrip *
+                                prod.stripsPerBox
+                              : line.quantity;
+                        return `${prod.brandName} ${prod.strength}: ${tr("বিক্রি")} ${requested} ${tr("পিস")}, ${tr("স্টক")} ${stock} ${tr("পিস")}`;
+                      })
+                      .filter(Boolean)
+                      .join("\n");
+                    const ok = await confirmDialog({
+                      title: "স্টকের চেয়ে বেশি বিক্রি?",
+                      message:
+                        preview.messageBangla +
+                        (detail ? `\n${detail}` : "") +
+                        "\n" +
+                        tr("পরিমাণ ভুল হলে আগে ঠিক করুন।"),
+                      confirmLabel: "তবুও বিক্রি",
+                      cancelLabel: "না, ফিরে যাই",
+                      tone: "danger",
+                    });
+                    if (ok) setAllowInsufficient(true);
+                  }}
                   className={`${chipCls} mt-2 border-warnink bg-warnink text-white`}
                 >
                   তবুও বিক্রি

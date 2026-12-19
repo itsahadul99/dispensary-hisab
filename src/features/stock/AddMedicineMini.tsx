@@ -110,6 +110,9 @@ export function AddMedicineMini({
             })
               .then((product) => {
                 setOpen(false);
+                setName("");
+                setPieces("10");
+                setMrp("");
                 setErrorText("");
                 onCreated(product);
               })

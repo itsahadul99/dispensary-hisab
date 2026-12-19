@@ -287,6 +287,24 @@ function toPlannedItem(
   };
 }
 
+export type SaleConfirmationReason = 'over_stock' | 'high_discount';
+
+/**
+ * Sales that must never complete on a single tap: selling more than the
+ * system stock (a quantity typo can create a huge sale) and a discount
+ * over 20% (a discount typo can make the sale free). The UI must show an
+ * explicit confirmation naming the amounts before completing either.
+ */
+export function saleConfirmationReasons(plan: {
+  stockMismatch: boolean;
+  highDiscountWarning: boolean;
+}): SaleConfirmationReason[] {
+  const reasons: SaleConfirmationReason[] = [];
+  if (plan.stockMismatch) reasons.push('over_stock');
+  if (plan.highDiscountWarning) reasons.push('high_discount');
+  return reasons;
+}
+
 /** Preview-only totals for the UI (cash assumed exact, so payment never blocks). */
 export function previewCart(
   products: readonly Product[],
